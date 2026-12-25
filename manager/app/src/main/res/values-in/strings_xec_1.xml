@@ -128,7 +128,6 @@
     <string name="keybox_web_feed_none">Tidak ada kandidat yang bisa dipakai di cloud</string>
     <string name="keybox_web_feed_rejected">Kandidat ditolak validasi</string>
     <string name="keybox_web_feed_blocked">Tidak ada sumber yang diizinkan</string>
-    <string name="settings_adb_root">ADB Root</string>
     <string name="settings_tee_engine">Engine TEE/TS bawaan</string>
     <string name="settings_tee_engine_summary">Mengemulasikan rantai atestasi kunci di keystore2. Mematikannya hanya menghentikan emulasi - root, modul, dan penyembunyian tetap berjalan. Perangkat langsung reboot dan engine tidak diinjeksi pada boot berikutnya.</string>
     <string name="settings_tee_engine_failed">Tidak dapat mengubah sakelar engine TEE/TS bawaan</string>
