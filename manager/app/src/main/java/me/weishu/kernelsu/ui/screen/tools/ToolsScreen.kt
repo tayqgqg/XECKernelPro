@@ -200,8 +200,8 @@ fun ToolsScreen() {
                             trailing = { Xc8Chevron() },
                         )
                         Xc8Row(
-                            title = "收集密钥池",
-                            subtitle = "获取上游密钥、查看时间并选择应用",
+                            title = "Keybox pool",
+                            subtitle = "Fetch upstream keys, check their dates and pick one to apply",
                             leading = Icons.Rounded.Key,
                             onClick = { showKeyboxPool = true },
                             trailing = { Xc8Chevron() },
@@ -241,7 +241,7 @@ fun ToolsScreen() {
 
                     // 指纹这块是"出问题时自己排查"的工具，不是日常设置项，所以归到工具箱。
                     Xc8SectionLabel(
-                        text = "指纹（自检）",
+                        text = "Fingerprint (self-check)",
                         modifier = Modifier.padding(top = 22.dp),
                     )
                     PifSection(modifier = Modifier.padding(top = 12.dp))

@@ -31,7 +31,7 @@ private fun sanitizeName(name: String): String =
  * 并在凭据轮换后撤销旧会话；客户端持有的口令只能作为用户级授权，不能当保密边界。
  */
 object RemoteUploader {
-    private const val UPLOAD_WHAT = "XEC 模块仓库上传通道"
+    private const val UPLOAD_WHAT = "XEC module repository upload"
     private const val UPLOAD_CONFIG = "XEC_UPLOAD_BASE"
     private const val PUBLIC_DIR = "/d/uploads"
 
@@ -65,7 +65,7 @@ object RemoteUploader {
      */
     internal class UploadAccountMissingException : IOException(
         runCatching { ksuApp.getString(R.string.remote_upload_account_missing) }
-            .getOrDefault("上传账号未配置，请在 设置 → 上传账号 中填写")
+            .getOrDefault("Upload account is not configured; fill it in under Settings → Upload account")
     )
 
     /**

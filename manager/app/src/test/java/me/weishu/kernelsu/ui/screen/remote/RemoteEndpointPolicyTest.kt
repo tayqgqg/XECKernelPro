@@ -42,7 +42,7 @@ class RemoteEndpointPolicyTest {
     fun rejectsEmptyOrBlankBase() {
         for (raw in listOf("", "   ", "\t\n")) {
             val e = assertThrows(IOException::class.java) { require(raw) }
-            assertTrue("$raw -> ${e.message}", e.message!!.contains("未配置"))
+            assertTrue("$raw -> ${e.message}", e.message!!.contains("not configured"))
             assertTrue("$raw -> ${e.message}", e.message!!.contains("XEC_TEST_BASE"))
         }
     }
@@ -66,7 +66,7 @@ class RemoteEndpointPolicyTest {
             "https://host\\@evil.com",
         )) {
             val e = assertThrows(IOException::class.java) { require(raw) }
-            assertTrue("$raw -> ${e.message}", e.message!!.contains("无效"))
+            assertTrue("$raw -> ${e.message}", e.message!!.contains("Invalid"))
         }
     }
 

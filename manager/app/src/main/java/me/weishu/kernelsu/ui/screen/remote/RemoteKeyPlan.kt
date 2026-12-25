@@ -58,9 +58,9 @@ data class RemoteKeyStep(
 }
 
 enum class RemoteKey(val keyCode: Int, val androidKeyCode: Int, val label: String) {
-    UP(115, 24, "音量上"),
-    DOWN(114, 25, "音量下"),
-    POWER(116, 26, "电源键"),
+    UP(115, 24, "Volume up"),
+    DOWN(114, 25, "Volume down"),
+    POWER(116, 26, "Power"),
 }
 
 /** 一套按键脚本。空脚本 = 这个模块不需要按键（绝大多数模块都是这一档）。 */
@@ -114,11 +114,11 @@ data class RemoteKeyPlan(val steps: List<RemoteKeyStep>) {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
             if (parts.size > MAX_STEPS) {
-                return Result.failure(IllegalArgumentException("最多 $MAX_STEPS 步"))
+                return Result.failure(IllegalArgumentException("At most $MAX_STEPS steps"))
             }
             for (part in parts) {
                 val step = parseStep(part) ?: return Result.failure(
-                    IllegalArgumentException("看不懂这一步：$part")
+                    IllegalArgumentException("Cannot parse this step: $part")
                 )
                 steps.add(step)
             }
@@ -241,7 +241,7 @@ object RemoteKeyInjector {
                     "/system/bin/input keyevent ${key.androidKeyCode}",
                 )
             }.getOrDefault(false)
-            return if (ok) "input keyevent ${key.androidKeyCode}（框架层兜底）" else null
+            return if (ok) "input keyevent ${key.androidKeyCode} (framework fallback)" else null
         }
         val holdSeconds = String.format(Locale.US, "%.3f", holdMs / 1000f)
         val cmd = listOf(

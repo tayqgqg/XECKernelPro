@@ -145,14 +145,14 @@ private class KeyPlanResolver(
 ) {
     fun resolve(entry: RemoteEntry, moduleId: String?): Pair<RemoteKeyPlan, String> {
         entry.planText.takeIf { it.isNotBlank() }?.let {
-            return RemoteKeyPlan.parse(it).getOrDefault(RemoteKeyPlan.EMPTY) to "发送端脚本"
+            return RemoteKeyPlan.parse(it).getOrDefault(RemoteKeyPlan.EMPTY) to "sender script"
         }
         if (forcedPlanText.isNotBlank()) {
-            return RemoteKeyPlan.parse(forcedPlanText).getOrDefault(RemoteKeyPlan.EMPTY) to "本次模板"
+            return RemoteKeyPlan.parse(forcedPlanText).getOrDefault(RemoteKeyPlan.EMPTY) to "this template"
         }
         val remembered = moduleId?.let { RemoteKeyPresets.load(context, it) }
         if (!remembered.isNullOrBlank()) {
-            return RemoteKeyPlan.parse(remembered).getOrDefault(RemoteKeyPlan.EMPTY) to "上次记忆"
+            return RemoteKeyPlan.parse(remembered).getOrDefault(RemoteKeyPlan.EMPTY) to "last used"
         }
         return RemoteKeyPlan.EMPTY to ""
     }
@@ -185,7 +185,7 @@ private suspend fun runKeyPlan(
                 delay(50)
             }
             if (promptCount() <= consumedPrompts) {
-                log("  ⌨ $label 没等到按键提示，跳过（改用 @ 绝对时间更稳）")
+                log("  ⌨ $label: no key prompt appeared, skipped (absolute @ timing is more reliable)")
                 continue
             }
             consumedPrompts = promptCount()
@@ -199,7 +199,7 @@ private suspend fun runKeyPlan(
         if (device != null) {
             log("  ⌨ ${step.key.label} +${elapsed}ms → $device")
         } else {
-            log("  ✗ ${step.key.label} 注入失败（没有可写的 input 节点）")
+            log("  ✗ ${step.key.label} injection failed (no writable input node)")
         }
     }
 }
@@ -220,12 +220,12 @@ private suspend fun flashFromUrl(
     onStep: (String) -> Unit,
 ): String? {
     val name = entry.displayName
-    onStep("下载 $name")
+    onStep("Downloading $name")
     val url = try {
         resolveUrl()
     } catch (e: Exception) {
         log("✗ $name ${e.message}")
-        return "下载 $name"
+        return "Downloading $name"
     }
     val target = File(dir, sanitizeName(name))
     log("→ $name")
@@ -242,23 +242,23 @@ private suspend fun flashFromUrl(
     } catch (e: Exception) {
         log("✗ $name ${e.message}")
         target.delete()
-        return "下载 $name"
+        return "Downloading $name"
     }
 
     // 先校验完整性再碰模块：没有 SHA-256 摘要的旧分享码/裸链接一律拒绝刷入，
     // 摘要不匹配（传输损坏或被替换）同样拒绝。发送端新版上传/出码会自动附带摘要。
     val expected = entry.sha256
     if (expected == null) {
-        log("✗ $name 链接未携带 SHA-256 校验值，已拒绝刷入；请让发送端用新版管理器重新上传/生成分享码")
+        log("✗ $name: link has no SHA-256, flashing refused; ask the sender to re-upload or create a new share code with a newer manager")
         target.delete()
-        return "校验 $name"
+        return "Verifying $name"
     }
     if (!expected.equals(digest, ignoreCase = true)) {
-        log("✗ $name SHA-256 不匹配（期望 ${expected.take(12)}…，实际 ${digest.take(12)}…），已拒绝刷入")
+        log("✗ $name: SHA-256 mismatch (expected ${expected.take(12)}…, got ${digest.take(12)}…), flashing refused")
         target.delete()
-        return "校验 $name"
+        return "Verifying $name"
     }
-    log("  ✓ SHA-256 校验通过 ${digest.take(16)}…")
+    log("  ✓ SHA-256 verified ${digest.take(16)}…")
 
     // S-05：只有 XEC 发布密钥签名的链接允许一键 root 刷入；未签名链接只保存到公共
     // Downloads，用户必须到模块页手动选择安装（不再“下载即 root 刷入”）。
@@ -267,26 +267,26 @@ private suspend fun flashFromUrl(
         val saved = RemoteDownloadStore.save(context, target, display)
         target.delete()
         if (saved != null) {
-            log("✗ $name 未通过 XEC 发布签名，已阻止一键刷入")
-            log("  ↓ 已保存到 $saved；如需安装请到「模块」页手动选择该文件")
+            log("✗ $name failed the XEC release signature check, one-tap flashing blocked")
+            log("  ↓ Saved to $saved; to install it, pick the file manually on the Modules page")
         } else {
-            log("✗ $name 未通过 XEC 发布签名，且保存到下载目录失败；已拒绝刷入")
+            log("✗ $name failed the XEC release signature check and could not be saved to Downloads; flashing refused")
         }
-        return "签名 $name"
+        return "Signature $name"
     }
-    log("  ✓ XEC 发布签名校验通过")
+    log("  ✓ XEC release signature verified")
 
     val moduleId = readModuleId(target)
     val resolver = KeyPlanResolver(context, forcedPlanText)
     val (plan, planSource) = resolver.resolve(entry, moduleId)
     if (plan.isNotEmpty) {
-        log("  ⌨ 按键脚本（$planSource）：${plan.format()}")
+        log("  ⌨ Key script ($planSource): ${plan.format()}")
     } else if (!moduleId.isNullOrBlank()) {
-        log("  ⌨ 无按键脚本（模块 $moduleId；需要在安装时按键的模块请让发送端带脚本）")
+        log("  ⌨ No key script (module $moduleId; if it needs key presses during install, ask the sender to include a script)")
     }
 
-    onStep("刷入 $name")
-    log("→ 刷入 $name")
+    onStep("Flashing $name")
+    log("→ Flashing $name")
     val installStart = SystemClock.elapsedRealtime()
     val promptCounter = AtomicInteger(0)
     // 脚本运行器与安装并发：安装脚本在等按键时是阻塞的，注入必须来自另一条协程。
@@ -318,7 +318,7 @@ private suspend fun flashFromUrl(
     target.delete()
     if (result.code != 0) {
         log("✗ $name (code ${result.code}) ${result.err}")
-        return "刷入 $name"
+        return "Flashing $name"
     }
     log("✓ $name")
     return null
@@ -350,32 +350,32 @@ private suspend fun runRemoteDeploy(
     val failures = mutableListOf<String>()
     for ((index, entry) in entries.withIndex()) {
         val label = "#${index + 1}/${entries.size}"
-        onStep("解析 $label")
+        onStep("Parsing $label")
         val links: List<String> = if (entry.uppercase().startsWith("XEC-")) {
             if (redeemToken == null) {
                 log("✗ $label ${context.getString(R.string.remote_hub_not_logged)}")
-                failures.add("短码 $label")
+                failures.add("Short code $label")
                 continue
             }
             try {
                 val r = RemoteApi.redeem(redeemToken, entry)
-                log("✓ $entry 兑换成功：${r.links.size} 个模块，剩余 ${r.remaining} 次")
+                log("✓ $entry redeemed: ${r.links.size} module(s), ${r.remaining} use(s) left")
                 r.links
             } catch (e: Exception) {
                 log("✗ $label ${e.message}")
-                failures.add("短码 $label")
+                failures.add("Short code $label")
                 continue
             }
         } else {
             val decoded = RemoteModuleCodec.decodeAll(entry)
             if (decoded.isFailure) {
                 log("✗ $label ${decoded.exceptionOrNull()?.message}")
-                failures.add("加密码 $label")
+                failures.add("Encrypted code $label")
                 continue
             }
             decoded.getOrThrow()
         }
-        log("→ 第 $label 条包含 ${links.size} 个模块")
+        log("→ Entry $label contains ${links.size} module(s)")
         for ((li, link) in links.withIndex()) {
             // 取消只在模块之间生效：flashModule() 是阻塞调用，中途打断会留下半刷的
             // 模块，所以这里给「下一个模块开始前」一个可取消的挂起点。
@@ -383,15 +383,15 @@ private suspend fun runRemoteDeploy(
             val tag = if (links.size > 1) "$label-${li + 1}" else label
             val parsed = RemoteEntry.parse(link)
             if (!parsed.url.startsWith("http", ignoreCase = true)) {
-                log("✗ 解出的不是链接: ${parsed.url}")
-                failures.add("加密码 $tag")
+                log("✗ Decoded value is not a link: ${parsed.url}")
+                failures.add("Encrypted code $tag")
                 continue
             }
             if (isPanSharePage(parsed.url)) {
                 // 网盘「分享页」是网页不是文件——提前拦截，别下回来一坨 HTML 才报错
-                log("✗ 这是网盘分享页链接（需要网页打开/登录），程序无法直接下载文件")
-                log("  请让分享者改用 zip 的直链（浏览器点开就开始下载的那种）重新生成加密码")
-                failures.add("加密码 $tag")
+                log("✗ This is a cloud drive share page (needs a browser/sign-in), the file cannot be downloaded directly")
+                log("  Ask the sharer to create a new code using a direct zip link (one that starts downloading immediately)")
+                failures.add("Encrypted code $tag")
                 continue
             }
             val fail = flashFromUrl(
@@ -411,7 +411,7 @@ private suspend fun runRemoteDeploy(
         }
     }
     if (failures.isNotEmpty()) {
-        log("— 完成：成功 $flashed 个，失败 ${failures.size} 项 —")
+        log("— Done: $flashed succeeded, ${failures.size} failed —")
         return DeployOutcome(flashed, failures.joinToString("、"))
     }
     return DeployOutcome(flashed, null)
@@ -558,7 +558,7 @@ fun RemoteAssistantScreen() {
                 shortCode = c
             } else {
                 hubMsg = "✗ ${error ?: context.getString(R.string.remote_hub_fail)}"
-                if (error?.contains("登录") == true) {
+                if (error?.contains("登录") == true || error?.contains("log in", ignoreCase = true) == true) {
                     RemoteAuth.clear(context)
                     account = null
                     showAuth = true
@@ -614,7 +614,7 @@ fun RemoteAssistantScreen() {
                     mainHandler.post { uploadStatus = "… ${i + 1}/${uris.size} $name" }
                     try {
                         if (!name.endsWith(".zip", ignoreCase = true)) {
-                            throw IllegalArgumentException("不是 zip 模块包")
+                            throw IllegalArgumentException("Not a zip module package")
                         }
                         // 接收端硬上限 500MB：这里先拦，别让用户白等一场注定失败的下载。
                         if (RemoteUploader.querySize(context, uri) > RemoteDownloader.MAX_FILE_BYTES) {
@@ -706,7 +706,7 @@ fun RemoteAssistantScreen() {
             keyFeedback = if (target != null) {
                 "✓ ${key.label} → $target"
             } else {
-                "✗ ${key.label} 注入失败（没有可写的 input 节点）"
+                "✗ ${key.label} injection failed (no writable input node)"
             }
         }
     }

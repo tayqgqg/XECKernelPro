@@ -86,9 +86,9 @@ object RemoteDownloader {
             if (!isZip) {
                 // 0x7B 就是左花括号：写成十六进制，括号配平守卫的朴素计数才不会 +1
                 if (n >= 1 && (head[0] == '<'.code.toByte() || head[0] == 0x7B.toByte())) {
-                    throw IOException("链接返回的是网页/JSON 而不是文件（需要 zip 的直链）")
+                    throw IOException("The link returned a web page/JSON instead of a file (a direct zip link is required)")
                 }
-                throw IOException("下载内容不是 zip（链接指向的可能不是文件本身）")
+                throw IOException("The download is not a zip (the link may not point to the file itself)")
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }

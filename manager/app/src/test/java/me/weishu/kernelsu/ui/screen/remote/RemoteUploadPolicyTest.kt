@@ -47,14 +47,14 @@ class RemoteUploadPolicyTest {
             RemoteUploader.requireUploadConfig(httpsBase, "uploader", "")
         }
         assertTrue(missingPass is RemoteUploader.UploadAccountMissingException)
-        assertTrue(missingPass.message!!.contains("上传账号"))
-        assertTrue(missingPass.message!!.contains("设置 → 上传账号"))
+        assertTrue(missingPass.message!!.contains("Upload account"))
+        assertTrue(missingPass.message!!.contains("Settings → Upload account"))
 
         val missingUser = assertThrows(IOException::class.java) {
             RemoteUploader.requireUploadConfig(httpsBase, "", "secret")
         }
         assertTrue(missingUser is RemoteUploader.UploadAccountMissingException)
-        assertTrue(missingUser.message!!.contains("上传账号"))
+        assertTrue(missingUser.message!!.contains("Upload account"))
 
         assertEquals(httpsBase, RemoteUploader.requireUploadConfig("$httpsBase/", "uploader", "secret"))
     }

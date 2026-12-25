@@ -83,8 +83,8 @@ internal object KeyboxPoolRepository {
     // R-09：管理器不再通过明文 HTTP 拉 keybox。`CloudLinks.KEYBOX_URLS` 目前仍是
     // http:// 镜像地址，`KeyboxFeedPolicy` 会把它们全部拦下并给出明确 Skipped/
     // 提示；等镜像提供 https:// 后再替换地址即可自动恢复云端拉取。
-    private const val CLOUD_SOURCE_NAME = "XECKernel Ultra 密钥箱"
-    private const val CLOUD_FEED_NAME = "XECKernel Ultra 云端密钥箱"
+    private const val CLOUD_SOURCE_NAME = "XECKernel Ultra keybox"
+    private const val CLOUD_FEED_NAME = "XECKernel Ultra cloud keybox"
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS).build()
@@ -95,7 +95,7 @@ internal object KeyboxPoolRepository {
     private class Rejected(val reason: String) : Exception(reason)
 
     internal fun reasonText(error: Throwable): String =
-        if (error is Rejected) error.reason else "结构、私钥或证书链不符"
+        if (error is Rejected) error.reason else "Invalid structure, private key or certificate chain"
 
     /** One feed's outcome, so the UI can say *why* nothing came back. */
     private class SourceResult(
@@ -184,7 +184,7 @@ internal object KeyboxPoolRepository {
         val found = mutableListOf<Candidate>()
         val notices = mutableListOf<String>()
         if (runCatching { awaitRootShell() }.getOrNull()?.isRoot != true) {
-            notices += "设备内置 keybox：没有 root 权限，跳过本地读取。"
+            notices += "Device keybox: no root access, local read skipped."
             return found to notices
         }
         for (path in localPaths) {
@@ -196,13 +196,13 @@ internal object KeyboxPoolRepository {
                 if (root.name != "AndroidAttestation") continue
                 for (box in root.children.filter { it.name == "Keybox" }) {
                     if (found.size >= LIMIT) break
-                    found += validate(box, "设备内置", path, null)
+                    found += validate(box, "Device", path, null)
                 }
                 if (found.isNotEmpty()) break
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                notices += "设备内置 keybox：$path 没通过本地校验（${reasonText(error)}）。"
+                notices += "Device keybox: $path failed local validation (${reasonText(error)})."
             }
         }
         return found to notices
@@ -214,7 +214,7 @@ internal object KeyboxPoolRepository {
         val notices = mutableListOf<String>()
         val raw = runCatching { ksuApp.assets.open(ASSET_KEYBOX).use { it.readBytes() } }.getOrNull()
         if (raw == null || raw.isEmpty()) {
-            notices += "内置密钥箱：APK 资源读取失败，跳过。"
+            notices += "Built-in keybox: could not read the APK asset, skipped."
             return found to notices
         }
         try {
@@ -225,17 +225,17 @@ internal object KeyboxPoolRepository {
             for (box in root.children.filter { it.name == "Keybox" }) {
                 if (found.size >= LIMIT) break
                 try {
-                    found += validate(box, "内置", "asset://$ASSET_KEYBOX", null)
+                    found += validate(box, "Built-in", "asset://$ASSET_KEYBOX", null)
                 } catch (error: Exception) {
                     rejected++
                     lastReason = reasonText(error)
                 }
             }
             if (rejected > 0) {
-                notices += "内置密钥箱：$rejected 份未通过本地校验（$lastReason）。"
+                notices += "Built-in keybox: $rejected failed local validation ($lastReason)."
             }
         } catch (_: Exception) {
-            notices += "内置密钥箱：XML 解析失败，跳过。"
+            notices += "Built-in keybox: XML parsing failed, skipped."
         }
         return found to notices
     }
@@ -258,14 +258,14 @@ internal object KeyboxPoolRepository {
         for (box in boxes.take(LIMIT)) {
             currentCoroutineContext().ensureActive()
             try {
-                return@withContext validate(box, "本地文件", displayName, null)
+                return@withContext validate(box, "Local file", displayName, null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 lastReason = reasonText(error)
             }
         }
-        throw Rejected(lastReason ?: "结构、私钥或证书链不符")
+        throw Rejected(lastReason ?: "Invalid structure, private key or certificate chain")
     }
 
     suspend fun fetch(): Pool = withContext(Dispatchers.IO) {
@@ -276,14 +276,14 @@ internal object KeyboxPoolRepository {
         builtin.forEach { candidates.putIfAbsent(it.id, it) }
         notices += builtinNotices
         if (builtin.isNotEmpty()) {
-            notices += "内置密钥箱：已列出 ${builtin.size} 份，可直接应用。"
+            notices += "Built-in keybox: ${builtin.size} listed, ready to apply."
         }
         // 2) 设备上已装 keybox：不依赖网络，离线也能应用。
         val (local, localNotices) = localCandidates()
         local.forEach { candidates.putIfAbsent(it.id, it) }
         notices += localNotices
         if (local.isNotEmpty()) {
-            notices += "设备内置 keybox：已列出 ${local.size} 份，可直接应用。"
+            notices += "Device keybox: ${local.size} listed, ready to apply."
         }
         // 3) 我们自己的国内镜像（唯一的上游入口，不再碰 GitHub）。R-09：只允许 HTTPS；
         //    HTTP/畸形地址由 KeyboxFeedPolicy 直接拦下并给出说明，绝不发起明文请求。
@@ -311,18 +311,18 @@ internal object KeyboxPoolRepository {
             }
             val outcome = result
             if (outcome == null) {
-                notices += "${source.name}：${reasonOf(lastError)}"
+                notices += "${source.name}: ${reasonOf(lastError)}"
             } else {
                 outcome.candidates.forEach { candidates.putIfAbsent(it.id, it) }
                 when {
                     outcome.candidates.isNotEmpty() && outcome.rejected > 0 ->
-                        notices += "${source.name}：${outcome.rejected} 份未通过本地校验" +
-                            (outcome.rejectReason?.let { "（$it）" } ?: "") + "。"
+                        notices += "${source.name}: ${outcome.rejected} failed local validation" +
+                            (outcome.rejectReason?.let { " ($it)" } ?: "") + "."
                     outcome.candidates.isEmpty() && outcome.empty ->
-                        notices += "${source.name}：镜像当前为空。"
+                        notices += "${source.name}: mirror is currently empty."
                     outcome.candidates.isEmpty() && outcome.reachable ->
-                        notices += "${source.name}：没有 keybox 通过本地校验" +
-                            (outcome.rejectReason?.let { "（$it）" } ?: "") + "。"
+                        notices += "${source.name}: no keybox passed local validation" +
+                            (outcome.rejectReason?.let { " ($it)" } ?: "") + "."
                     else -> Unit
                 }
             }
@@ -371,11 +371,11 @@ internal object KeyboxPoolRepository {
 
     /** Human-readable reason for a failed source, without echoing any response bytes. */
     private fun reasonOf(error: Exception?): String = when {
-        error == null -> "所有地址都连不上。"
-        error is java.net.UnknownHostException -> "域名解析失败，所有镜像地址都不通。"
-        error is java.net.SocketTimeoutException -> "连接超时。"
-        error is java.io.IOException -> "网络错误。"
-        else -> "下载或安全解析失败。"
+        error == null -> "All addresses are unreachable."
+        error is java.net.UnknownHostException -> "DNS lookup failed, all mirrors are unreachable."
+        error is java.net.SocketTimeoutException -> "Connection timed out."
+        error is java.io.IOException -> "Network error."
+        else -> "Download or secure parsing failed."
     }
 
     private suspend fun fetchOne(source: Source, url: String): SourceResult {
@@ -503,9 +503,9 @@ internal object KeyboxPoolRepository {
                 try {
                     it.checkValidity(Date())
                 } catch (_: CertificateExpiredException) {
-                    throw Rejected("证书已过期")
+                    throw Rejected("Certificate has expired")
                 } catch (_: CertificateNotYetValidException) {
-                    throw Rejected("证书尚未生效（检查设备时间）")
+                    throw Rejected("Certificate is not yet valid (check the device time)")
                 }
             }
             for (i in 0 until chain.lastIndex) {
@@ -518,7 +518,7 @@ internal object KeyboxPoolRepository {
             check(chain.last().issuerX500Principal == chain.last().subjectX500Principal)
             chain.last().verify(chain.last().publicKey)
             val rootType = rootKindFor(chain.last())
-            check(rootType != "unknown") { "根证书不是 Google 信任根" }
+            check(rootType != "unknown") { "Root certificate is not a Google trust root" }
             val privatePem = key.only("PrivateKey").text.toString()
             val raw = pem(privatePem)
             try {
@@ -546,7 +546,7 @@ internal object KeyboxPoolRepository {
                         verify(signature)
                     }
                 }.getOrDefault(false)
-                if (!matched) throw Rejected("私钥与证书不匹配")
+                if (!matched) throw Rejected("Private key does not match the certificate")
                 if (pkcs8 !== raw) pkcs8.fill(0)
             } finally { raw.fill(0) }
             certificates += chain
@@ -585,7 +585,7 @@ internal object KeyboxPoolRepository {
         }
         // 同一份 keybox 里多条链必须挂在同一类 Google 根上；混根文档会被引擎按
         // 单条链分别判定，管理器直接拒绝，避免列表与引擎结论不一致。
-        check(rootKinds.distinct().size == 1) { "同一份 keybox 混用了不同的信任根" }
+        check(rootKinds.distinct().size == 1) { "One keybox mixes different trust roots" }
         return Candidate(id, sourceName, sourceUrl, System.currentTimeMillis(), safeModified,
             certificates.maxOf { it.notBefore.time }, certificates.minOf { it.notAfter.time }, keys.size,
             writer.toString().toByteArray(Charsets.UTF_8), rootKinds.first())

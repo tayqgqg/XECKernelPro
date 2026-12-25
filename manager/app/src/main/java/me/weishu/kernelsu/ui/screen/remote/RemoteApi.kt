@@ -28,31 +28,31 @@ object RemoteEndpointPolicy {
     fun requireHttpsBase(raw: String, what: String, configName: String): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) {
-            throw IOException("$what 未配置（构建时请注入 $configName，仅接受 https:// 地址）")
+            throw IOException("$what is not configured (inject $configName at build time; only https:// URLs are accepted)")
         }
         val uri = try {
             URI(trimmed)
         } catch (e: URISyntaxException) {
-            throw IOException("$what 地址无效（$configName 不是合法的 https:// 地址）")
+            throw IOException("Invalid $what URL ($configName is not a valid https:// URL)")
         }
         if (uri.scheme == null) {
-            throw IOException("$what 地址无效（$configName 需为 https:// 开头的绝对地址）")
+            throw IOException("Invalid $what URL ($configName must be an absolute URL starting with https://)")
         }
         if (!HTTPS_SCHEME.equals(uri.scheme, ignoreCase = true)) {
-            throw IOException("$what 仅允许 HTTPS（$configName 必须以 https:// 开头，已拒绝明文连接）")
+            throw IOException("$what requires HTTPS ($configName must start with https://; cleartext connection refused)")
         }
         if (uri.host.isNullOrBlank()) {
-            throw IOException("$what 地址无效（$configName 缺少主机名）")
+            throw IOException("Invalid $what URL ($configName has no host name)")
         }
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) {
-            throw IOException("$what 地址无效（$configName 不得包含用户信息、查询串或片段）")
+            throw IOException("Invalid $what URL ($configName must not contain user info, a query or a fragment)")
         }
         val authority = uri.rawAuthority
         if (authority.isNullOrBlank() || authority.endsWith(":")) {
-            throw IOException("$what 地址无效（$configName 的主机/端口写法不完整）")
+            throw IOException("Invalid $what URL (incomplete host/port in $configName)")
         }
         if (uri.port != -1 && uri.port !in 1..65535) {
-            throw IOException("$what 地址无效（$configName 端口超出范围）")
+            throw IOException("Invalid $what URL (port in $configName is out of range)")
         }
         val path = (uri.rawPath ?: "").trimEnd('/')
         return "$HTTPS_SCHEME://$authority$path"
@@ -78,7 +78,7 @@ object RemoteEndpointPolicy {
  * 不会把用户名/密码或 Bearer token 发到明文 HTTP。
  */
 object RemoteApi {
-    private const val HUB_WHAT = "XEC Hub 远程服务"
+    private const val HUB_WHAT = "XEC Hub remote service"
     private const val HUB_CONFIG = "XEC_HUB_BASE"
     private const val TIMEOUT_MS = 20000
 
