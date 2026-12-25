@@ -61,7 +61,9 @@ impl RootMode {
 }
 
 pub fn current() -> RootMode {
-    if is_gki_kernel() {
+    // 非 GKI 内核也可能内置了 KSU 驱动（如 4.9 + BakaSU）：驱动有应答即内核态，
+    // 与管理器 `RootRoute.kt::isMountState` 的判据一致。
+    if is_gki_kernel() || crate::ksucalls::get_version() > 0 {
         RootMode::KernelState
     } else {
         RootMode::MountState
