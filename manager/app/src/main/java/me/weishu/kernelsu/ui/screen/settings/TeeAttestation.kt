@@ -147,19 +147,19 @@ object TeeAttestation {
     ) {
         val levelText: String
             get() = when (securityLevel) {
-                Level.SOFTWARE -> "软件证明"
+                Level.SOFTWARE -> "Software attestation"
                 Level.TEE -> "TEE"
                 Level.STRONGBOX -> "StrongBox"
-                else -> "未知"
+                else -> "Unknown"
             }
 
         val bootText: String
             get() = when (verifiedBootState) {
-                BootState.VERIFIED -> "已验证"
-                BootState.SELF_SIGNED -> "自签名"
-                BootState.UNVERIFIED -> "未验证（已解锁）"
-                BootState.FAILED -> "验证失败"
-                else -> "未知"
+                BootState.VERIFIED -> "Verified"
+                BootState.SELF_SIGNED -> "Self-signed"
+                BootState.UNVERIFIED -> "Unverified (unlocked)"
+                BootState.FAILED -> "Verification failed"
+                else -> "Unknown"
             }
     }
 
@@ -224,7 +224,7 @@ object TeeAttestation {
         }
         parse(strongBox, chain, challenge)
     } catch (e: StrongBoxUnavailableException) {
-        failure(strongBox, "这台机器没有 StrongBox（${e.javaClass.simpleName}）")
+        failure(strongBox, "This device has no StrongBox (${e.javaClass.simpleName})")
     } catch (e: Throwable) {
         failure(strongBox, "${e.javaClass.simpleName}: ${e.message ?: "无错误信息"}")
     }
@@ -260,7 +260,7 @@ object TeeAttestation {
         expectedChallenge: ByteArray,
         nowMs: Long = System.currentTimeMillis(),
     ): Result {
-        if (chain.isEmpty()) return failure(strongBox, "keystore 没有返回证书链")
+        if (chain.isEmpty()) return failure(strongBox, "keystore returned no certificate chain")
         val leaf = chain.first()
         val desc = readKeyDescription(leaf)
         val subjects = chain.mapNotNull { it.subjectX500Principal?.name }
@@ -270,12 +270,12 @@ object TeeAttestation {
         val challengeMatched = challengeMatches(expectedChallenge, desc?.challenge)
         val error = when {
             desc == null ->
-                "证书里没有 KeyDescription 扩展（1.3.6.1.4.1.11129.2.1.17）：" +
-                    "这张证不是硬件密钥库签出来的"
+                "No KeyDescription extension in the certificate (1.3.6.1.4.1.11129.2.1.17): " +
+                    "this certificate was not signed by a hardware keystore"
             !challengeMatched ->
-                "attestation challenge 不匹配：证书里的挑战值缺失或与本次探测不同（可能被重放）"
+                "Attestation challenge mismatch: missing or different from this probe (possible replay)"
             !chainVerified ->
-                "证书链签名校验失败：签名、颁发者/主题连续性或根自签不成立"
+                "Certificate chain verification failed: signature, issuer/subject continuity or root self-signature is invalid"
             else -> null
         }
         return Result(
@@ -365,29 +365,29 @@ object TeeAttestation {
 
     /** 给 UI 用的一句话结论。 */
     fun summary(result: Result, keyboxTrusted: Boolean?): String {
-        if (!result.ok) return "取不到硬件证明：${result.error ?: "未知原因"}"
+        if (!result.ok) return "Cannot get hardware attestation: ${result.error ?: "未知原因"}"
         val teePart = when (result.securityLevel) {
-            Level.SOFTWARE -> "软件证明（TEE 未参与）"
-            Level.TEE -> "硬件 TEE 证明"
-            Level.STRONGBOX -> "StrongBox 证明"
-            else -> "安全级别未知"
+            Level.SOFTWARE -> "Software attestation (TEE not involved)"
+            Level.TEE -> "Hardware TEE attestation"
+            Level.STRONGBOX -> "StrongBox attestation"
+            else -> "Unknown security level"
         }
         val kb = when (keyboxTrusted) {
-            true -> "keybox 可信"
-            false -> "keybox 不可信/无效"
-            null -> "keybox 未知"
+            true -> "keybox trusted"
+            false -> "keybox untrusted/invalid"
+            null -> "keybox unknown"
         }
         val boot = when (result.verifiedBootState) {
-            BootState.VERIFIED -> "锁已回锁"
-            BootState.UNVERIFIED, BootState.SELF_SIGNED -> "BL 呈解锁态"
-            BootState.FAILED -> "验证失败"
-            else -> "锁态未知"
+            BootState.VERIFIED -> "Locked"
+            BootState.UNVERIFIED, BootState.SELF_SIGNED -> "Bootloader reported unlocked"
+            BootState.FAILED -> "Verification failed"
+            else -> "Lock state unknown"
         }
         val proofPart = when {
-            result.error != null -> "证明未通过：${result.error}"
-            !result.challengeMatched -> "challenge 未匹配（可能被重放）"
-            !result.chainVerified -> "证书链验签失败"
-            !result.rootSpkiMatched || !result.googleRoot -> "根证书 SPKI 不在 Google 钉扎集合"
+            result.error != null -> "Attestation failed: ${result.error}"
+            !result.challengeMatched -> "challenge not matched (possible replay)"
+            !result.chainVerified -> "Certificate chain signature check failed"
+            !result.rootSpkiMatched || !result.googleRoot -> "Root SPKI is not in the Google pinned set"
             else -> null
         }
         return listOfNotNull(teePart, boot, kb, proofPart).joinToString(" · ")

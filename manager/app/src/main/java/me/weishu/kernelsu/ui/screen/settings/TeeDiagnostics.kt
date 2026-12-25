@@ -164,7 +164,7 @@ object TeeDiagnostics {
     private suspend fun probeNow(): Snapshot = withContext(Dispatchers.IO) {
         val shell = awaitRootShell()
         if (!shell.isRoot) {
-            return@withContext empty("没有 root，读不到 /data/adb（请先确认管理器已授权）")
+            return@withContext empty("No root, cannot read /data/adb (check that the manager is granted root)")
         }
         val errors = ArrayList<String>()
         val values = LinkedHashMap<String, String>()
@@ -235,7 +235,7 @@ object TeeDiagnostics {
 
         val result = runCatching { shell.newJob().add(script).to(ArrayList<String>(), ArrayList<String>()).exec() }
             .getOrElse {
-                return@withContext empty("执行体检脚本失败：${it.javaClass.simpleName}")
+                return@withContext empty("Failed to run the health script: ${it.javaClass.simpleName}")
             }
         var inLog = false
         for (raw in result.out) {
@@ -254,7 +254,7 @@ object TeeDiagnostics {
             values[line.substring(0, idx)] = line.substring(idx + 1)
         }
         if (!result.isSuccess && errors.isEmpty()) {
-            errors += "体检脚本有非零退出（部分字段可能是空的）"
+            errors += "Health script exited with an error (some fields may be empty)"
         }
 
         val engineDir = values["ENGINE_DIR"]?.takeIf { it.isNotEmpty() }
@@ -447,7 +447,7 @@ object TeeDiagnostics {
             "else \"\$tool\" keybox validate 2>&1; fi"
         val result = runCatching { shell.newJob().add(command).to(ArrayList<String>(), ArrayList<String>()).exec() }
             .getOrElse {
-                errors += "keybox validate 执行失败：${it.javaClass.simpleName}"
+                errors += "keybox validate failed to run: ${it.javaClass.simpleName}"
                 return null
             }
         val text = result.out.joinToString("\n").trim()
@@ -455,7 +455,7 @@ object TeeDiagnostics {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
         if (start < 0 || end <= start) {
-            errors += "keybox validate 没有输出 JSON：${text.take(120)}"
+            errors += "keybox validate output no JSON: ${text.take(120)}"
             return null
         }
         return runCatching {
@@ -479,7 +479,7 @@ object TeeDiagnostics {
                 errors = list,
             )
         }.getOrElse {
-            errors += "keybox validate 的 JSON 解析不了：${it.javaClass.simpleName}"
+            errors += "Cannot parse keybox validate JSON: ${it.javaClass.simpleName}"
             null
         }
     }
@@ -493,7 +493,7 @@ object TeeDiagnostics {
     class RepairFailed(val steps: List<RepairStep>, message: String) : IllegalStateException(message)
 
     /** 引擎进程那一步的固定标签 —— [restartEngine] 靠它把结果折回 Boolean。 */
-    private const val STEP_ENGINE = "引擎进程"
+    private const val STEP_ENGINE = "Engine process"
 
     /** 管理器自带的 xudc 路径（= APK 的 `libxeccli.so`）：内置引擎载荷就编在它里面。 */
     private fun bundledKsud(): String = getKsuDaemonPath()
@@ -514,11 +514,11 @@ object TeeDiagnostics {
     suspend fun repairEngine(
         onPhase: (String) -> Unit = {},
     ): Result<List<RepairStep>> = withContext(Dispatchers.IO) {
-        onPhase("正在确认 root 与自启开关")
+        onPhase("Checking root and the autostart switch")
         val shell = awaitRootShell(timeoutMs = 20_000L)
         if (!shell.isRoot) {
             return@withContext Result.failure(
-                IllegalStateException("等了 20 秒还是拿不到 root shell：先在「授权」里给管理器 root"),
+                IllegalStateException("No root shell after 20 seconds: grant the manager root in Superuser first"),
             )
         }
 
@@ -531,9 +531,9 @@ object TeeDiagnostics {
         if (shellUid != "0") {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "root shell 建起来了但不可用：id -u 返回 " + (shellUid ?: "<空>") +
-                        "，退出码 " + (uidProbe?.code ?: -1) +
-                        "。这条通道不通时，下面每条命令都会静默返回空。",
+                    "Root shell started but unusable: id -u returned " + (shellUid ?: "<empty>") +
+                        ", exit code " + (uidProbe?.code ?: -1) +
+                        ". While this channel is down, every command below silently returns nothing. ",
                 ),
             )
         }
@@ -550,18 +550,18 @@ object TeeDiagnostics {
         }.getOrNull().orEmpty()
         val kernelState = arm.firstOrNull { it.startsWith("__K=") }?.removePrefix("__K=")?.trim()
         steps += RepairStep(
-            label = "重启后强制自启",
+            label = "Force autostart after reboot",
             ok = kernelState == "on",
             detail = when (kernelState) {
-                "on" -> "开关已写入；/data/adb/xudc 认它，下次开机会自动拉起引擎"
-                "off" -> "开关已写入，但 /data/adb/xudc 读回是 off"
-                else -> "开关已预先写入；/data/adb/xudc 还是旧版（不认这个开关）—— " +
-                    "点「刷新开机守护进程」换成新版即可，不用刷内核"
+                "on" -> "Switch written; /data/adb/xudc accepts it and starts the engine on next boot"
+                "off" -> "Switch written, but /data/adb/xudc reads it back as off"
+                else -> "Switch written in advance; /data/adb/xudc is an old version (ignores this switch), " +
+                    "tap \"Refresh boot daemon\" to replace it, no kernel flash needed"
             },
         )
         // 装 + 起在同一条命令里。timeout 兜底：内核不是本项目时，脚本环境采集里
         // 的内核调用可能拖住，绝不能让 UI 一直转圈。
-        onPhase("正在释放内置引擎并启动（最长约 2 分钟）")
+        onPhase("Extracting and starting the built-in engine (up to about 2 minutes)")
         val result = runCatching {
             shell.newJob().add(
                 "timeout 240 '${bundledKsud()}' builtin start 2>&1; echo __XEC_EXIT=\$?",
@@ -574,25 +574,25 @@ object TeeDiagnostics {
             ?.substringAfter('=')?.toIntOrNull()
         if (lines.none { it.startsWith("engine_dir=") }) {
             val why = lines.filterNot { it.startsWith("__XEC_EXIT=") }
-                .takeLast(4).joinToString(" / ").ifEmpty { "命令没有任何输出" }
+                .takeLast(4).joinToString(" / ").ifEmpty { "The command produced no output" }
             return@withContext Result.failure(
-                IllegalStateException("内置引擎没起来（退出码 ${exit ?: -1}）：${("command: timeout 240 <xudc> builtin start | output: " + why.take(600).ifEmpty { "<empty>" })}"),
+                IllegalStateException("Built-in engine did not start (exit code ${exit ?: -1}): ${("command: timeout 240 <xudc> builtin start | output: " + why.take(600).ifEmpty { "<empty>" })}"),
             )
         }
         val modules = value(lines, "modules")?.toIntOrNull()
         val rewritten = value(lines, "rewritten")?.toIntOrNull()
         steps += RepairStep(
-            label = "释放内置引擎",
+            label = "Extract built-in engine",
             ok = true,
             detail = when {
-                modules == null -> "已释放"
-                rewritten == 0 -> "$modules 个内置树都是最新的，没重写文件"
-                else -> "$modules 个内置树，重写 $rewritten 个"
+                modules == null -> "Extracted"
+                rewritten == 0 -> "All $modules built-in trees are up to date, no files rewritten"
+                else -> "$modules built-in trees, $rewritten rewritten"
             },
         )
         for (line in lines.filter { it.startsWith("yielded=") }) {
             steps += RepairStep(
-                label = "外部引擎让位",
+                label = "External engine stands down",
                 ok = true,
                 detail = line.removePrefix("yielded=").take(160),
             )
@@ -602,18 +602,18 @@ object TeeDiagnostics {
             val name = body.substringBefore(" spawned=")
             val ok = body.substringAfter("spawned=").trim() == "1"
             steps += RepairStep(
-                label = "启动 ${name.substringBefore('/')} 的 ${name.substringAfter('/')}",
+                label = "Start ${name.substringBefore('/')}: ${name.substringAfter('/')}",
                 ok = ok,
-                detail = if (ok) "已拉起" else "没起来（脚本缺失或 spawn 失败）",
+                detail = if (ok) "Started" else "Did not start (script missing or spawn failed)",
             )
         }
         // keybox：TA 守护每 15s 会镜像一次，这里主动拉一次，省一轮等待。
         refreshKeybox().fold(
-            onSuccess = { steps += RepairStep("重新拉取 keybox", true, it.take(160)) },
-            onFailure = { steps += RepairStep("重新拉取 keybox", false, it.message.orEmpty().take(160)) },
+            onSuccess = { steps += RepairStep("Fetch keybox again", true, it.take(160)) },
+            onFailure = { steps += RepairStep("Fetch keybox again", false, it.message.orEmpty().take(160)) },
         )
         // 回读：注入是异步的，最多再等 18 秒。
-        onPhase("正在回读进程与 keystore2 注入")
+        onPhase("Reading back the process and keystore2 injection")
         var pid = 0
         var injected = false
         var waited = 0
@@ -638,15 +638,15 @@ object TeeDiagnostics {
             label = STEP_ENGINE,
             ok = pid > 0 && injected,
             detail = when {
-                pid <= 0 -> "18 秒内没看到 keymint 进程"
-                injected -> "keymint pid $pid，已注入 keystore2"
-                else -> "keymint pid $pid，但尚未注入 keystore2"
+                pid <= 0 -> "No keymint process seen within 18 seconds"
+                injected -> "keymint pid $pid, injected into keystore2"
+                else -> "keymint pid $pid, but not yet injected into keystore2"
             },
         )
         steps += RepairStep(
-            label = "keystore2 注入",
+            label = "keystore2 injection",
             ok = injected,
-            detail = if (injected) "inject 载荷已在 keystore2 的 maps 里" else "keystore2 里还没有注入（引擎没接管）",
+            detail = if (injected) "Inject payload found in keystore2 maps" else "Not injected into keystore2 yet (engine has not taken over)",
         )
         if (pid > 0 && injected) {
             Result.success(steps)
@@ -654,7 +654,7 @@ object TeeDiagnostics {
             Result.failure(
                 RepairFailed(
                     steps,
-                    "引擎未就绪：keymint pid=$pid，keystore2 injected=$injected",
+                    "Engine not ready: keymint pid=$pid, keystore2 injected=$injected",
                 ),
             )
         }
@@ -677,16 +677,16 @@ object TeeDiagnostics {
                 // 换箱成功：证明链可能随 keybox 变化，必须让下一次刷新重新挑战（L-3）。
                 TeeAttestation.clear()
                 Result.success(
-                    "已签发并写入，有效期至 ${formatTime(result.expiresAt)}（${result.keyCount} 个密钥）",
+                    "Issued and written, valid until ${formatTime(result.expiresAt)} (${result.keyCount} keys)",
                 )
             }
-            KeyboxCloudIssue.Result.Latest -> Result.success("云端已是最新箱子，无需更换")
+            KeyboxCloudIssue.Result.Latest -> Result.success("The cloud keybox is already the latest, no change needed")
             is KeyboxCloudIssue.Result.Skipped ->
                 Result.failure(IllegalStateException(ksuApp.getString(result.skip.label)))
             is KeyboxCloudIssue.Result.FeedBlocked ->
                 Result.failure(IllegalStateException(ksuApp.getString(result.reason.label)))
             is KeyboxCloudIssue.Result.Failed ->
-                Result.failure(IllegalStateException("拉取失败：${result.reason.ifEmpty { "未知错误" }}"))
+                Result.failure(IllegalStateException("Fetch failed: ${result.reason.ifEmpty { "未知错误" }}"))
         }
     }
 
@@ -701,7 +701,7 @@ object TeeDiagnostics {
         val shell = awaitRootShell(timeoutMs = 20_000L)
         if (!shell.isRoot) {
             return@withContext Result.failure(
-                IllegalStateException("没有 root，换不了 /data/adb/xudc"),
+                IllegalStateException("No root, cannot replace /data/adb/xudc"),
             )
         }
         val info = context.applicationInfo
@@ -717,7 +717,7 @@ object TeeDiagnostics {
             .takeLast(3).joinToString(" / ")
         if (!result.isSuccess) {
             return@withContext Result.failure(
-                IllegalStateException("刷新失败：${text.ifEmpty { "退出码 ${result.code}" }}"),
+                IllegalStateException("Refresh failed: ${text.ifEmpty { "退出码 ${result.code}" }}"),
             )
         }
         // 回读：新守护进程必须认识 `builtin force-boot`，否则等于没换上。
@@ -725,9 +725,9 @@ object TeeDiagnostics {
             shell.newJob().add("'/data/adb/xudc' builtin force-boot 2>&1").to(ArrayList<String>(), ArrayList<String>()).exec()
         }.getOrNull()?.out?.map { it.trim() }?.firstOrNull { it == "on" || it == "off" }
         if (state == null) {
-            Result.success("已替换；新守护进程还没答上开关状态，重启后再看一次")
+            Result.success("Replaced; the new daemon has not reported the switch state yet, check again after reboot")
         } else {
-            Result.success("已替换：/data/adb/xudc 现在认这个开关（当前 $state）")
+            Result.success("Replaced: /data/adb/xudc now accepts this switch (current $state)")
         }
     }
 
@@ -750,12 +750,12 @@ object TeeDiagnostics {
             // 修复"执行成功"，引擎却一直没起来。现在统一走 [repairEngine]：它执行的
             // `builtin start` 会先把外部副本搬走 / 压制，再释放并拉起内置引擎。
             if (engineDir != null && !engineDir.startsWith("/data/adb/ksu/builtin/")) {
-                steps += RepairStep("外部副本让位", true, engineDir)
+                steps += RepairStep("External copy stands down", true, engineDir)
             }
-            onPhase("正在拉取 keybox")
+            onPhase("Fetching keybox")
             refreshKeybox().fold(
-                onSuccess = { steps += RepairStep("重新拉取 keybox", true, it.take(160)) },
-                onFailure = { steps += RepairStep("重新拉取 keybox", false, it.message.orEmpty().take(160)) },
+                onSuccess = { steps += RepairStep("Fetch keybox again", true, it.take(160)) },
+                onFailure = { steps += RepairStep("Fetch keybox again", false, it.message.orEmpty().take(160)) },
             )
             repairEngine(onPhase).fold(
                 onSuccess = { repairSteps ->
@@ -764,7 +764,7 @@ object TeeDiagnostics {
                 },
                 onFailure = { error ->
                     val combined = if (error is RepairFailed) steps + error.steps else steps
-                    Result.failure(RepairFailed(combined, error.message ?: "一键修复失败"))
+                    Result.failure(RepairFailed(combined, error.message ?: "One-tap repair failed"))
                 },
             )
         }
@@ -778,7 +778,7 @@ object TeeDiagnostics {
      */
     suspend fun restartEngine(engineDir: String?): Result<Boolean> = withContext(Dispatchers.IO) {
         val shell = awaitRootShell(timeoutMs = 15_000L)
-        if (!shell.isRoot) return@withContext Result.failure(IllegalStateException("没有 root"))
+        if (!shell.isRoot) return@withContext Result.failure(IllegalStateException("No root"))
         val lines = runCatching {
             shell.newJob().add("timeout 240 '${bundledKsud()}' builtin start 2>&1")
                 .to(ArrayList<String>(), ArrayList<String>()).exec().out
@@ -803,7 +803,7 @@ object TeeDiagnostics {
         }
         Result.failure(
             IllegalStateException(
-                "引擎没起来：${lines.takeLast(3).joinToString(" / ").take(240)}",
+                "Engine did not start: ${lines.takeLast(3).joinToString(" / ").take(240)}",
             ),
         )
     }
@@ -827,7 +827,7 @@ object TeeDiagnostics {
     }
 
     fun formatTime(ms: Long?): String {
-        val v = ms ?: return "未知"
+        val v = ms ?: return "Unknown"
         return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(v))
     }
 }

@@ -49,13 +49,13 @@ fun PifSection(modifier: Modifier = Modifier) {
                 val result = action()
                 note = result.fold(
                     onSuccess = { it },
-                    onFailure = { "失败：${it.message}" },
+                    onFailure = { "Failed: ${it.message}" },
                 )
                 toast(note.orEmpty())
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                note = "操作失败：${t.message ?: t.javaClass.simpleName}"
+                note = "Operation failed: ${t.message ?: t.javaClass.simpleName}"
                 toast(note.orEmpty())
             } finally {
                 busy = false
@@ -74,14 +74,14 @@ fun PifSection(modifier: Modifier = Modifier) {
 
     Xc8Panel(modifier = modifier) {
         Xc8Row(
-            title = "构建指纹伪装",
+            title = "Build fingerprint spoofing",
             subtitle = when {
-                current == null -> if (busy) "读取中…" else "还没读取"
-                !current.enabled -> "已关闭（开机不会改任何 build 属性）"
-                current.propCount == 0 -> "已开启，但还没有导入指纹 —— 等于没生效"
-                else -> "已开启 · ${current.propCount} 条属性\n" +
-                    "当前机型 ${current.model ?: "?"}\n" +
-                    "指纹 ${current.fingerprint ?: "?"}"
+                current == null -> if (busy) "Loading…" else "Not read yet"
+                !current.enabled -> "Off (no build property is changed at boot)"
+                current.propCount == 0 -> "On, but no fingerprint imported yet, so it has no effect"
+                else -> "On · ${current.propCount} properties\n" +
+                    "Current model ${current.model ?: "?"}\n" +
+                    "Fingerprint ${current.fingerprint ?: "?"}"
             },
             leading = Icons.Rounded.Fingerprint,
             trailing = {
@@ -95,9 +95,9 @@ fun PifSection(modifier: Modifier = Modifier) {
                                 PifConfig.setEnabled(on)
                                 busy = false
                                 note = if (on) {
-                                    "已开启：下次开机生效，也可以点下面的「立即应用」"
+                                    "On: applies on next boot, or tap \"Apply now\" below"
                                 } else {
-                                    "已关闭：下次开机不会再改指纹"
+                                    "Off: the fingerprint will not be changed on next boot"
                                 }
                                 toast(note.orEmpty())
                                 reload()
@@ -111,9 +111,9 @@ fun PifSection(modifier: Modifier = Modifier) {
         // 来源一：已装 PIF 类模块（最靠谱 —— 那是别人维护好的、Play 认的指纹）
         val source = current?.availableSources?.firstOrNull()
         Xc8Row(
-            title = "从已装 PIF 模块导入",
-            subtitle = source?.let { "读 $it（含机型/指纹/补丁，最贴合 Play 的口味）" }
-                ?: "没找到 pif.json —— 装了 Play Integrity Fix 一类模块才会有",
+            title = "Import from installed PIF module",
+            subtitle = source?.let { "Read $it (model, fingerprint and patch level, best match for Play)" }
+                ?: "pif.json not found (needs a module such as Play Integrity Fix)",
             leading = Icons.Rounded.SystemUpdateAlt,
             enabled = !busy && source != null,
             onClick = {
@@ -125,8 +125,8 @@ fun PifSection(modifier: Modifier = Modifier) {
 
         // 来源二：用户自己选的 JSON
         Xc8Row(
-            title = "选择 JSON 文件导入",
-            subtitle = "选一个 pif.json / 指纹配置；解析在管理器里做，脚本只认白名单属性",
+            title = "Import a JSON file",
+            subtitle = "Pick a pif.json or fingerprint config; the manager parses it and only allowlisted properties are used",
             leading = Icons.Rounded.FileOpen,
             enabled = !busy,
             onClick = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
@@ -135,7 +135,7 @@ fun PifSection(modifier: Modifier = Modifier) {
         // 来源三：内置兜底 profile
         for (profile in PifConfig.BUILTIN_PROFILES) {
             Xc8Row(
-                title = "内置：${profile.name}",
+                title = "Built-in: ${profile.name}",
                 subtitle = profile.fields["FINGERPRINT"],
                 leading = Icons.Rounded.Edit,
                 enabled = !busy,
@@ -144,18 +144,18 @@ fun PifSection(modifier: Modifier = Modifier) {
         }
 
         Xc8Row(
-            title = "立即应用",
-            subtitle = "不用重启：直接跑模块脚本把属性写进当前系统（重启后开机脚本会再写一次）",
+            title = "Apply now",
+            subtitle = "No reboot: runs the module script to write properties now (the boot script writes them again)",
             leading = Icons.Rounded.PlayArrow,
             enabled = !busy && current?.enabled == true && (current.propCount) > 0,
             onClick = { launchAction { PifConfig.applyNow() } },
         )
 
         Xc8Note(
-            note ?: "说明：内置 profile 只是「没有别的来源时」的起步点，不保证 Play 接受；" +
-                "最稳的是从已装 PIF 模块导入，或换一张更新的指纹。" +
-                "安全补丁由守护进程每 2 小时自动刷新（导入 PIF 时会把它的 SECURITY_PATCH " +
-                "设成自定义日期，两者保持自洽）。",
+            note ?: "Note: built-in profiles are only a starting point, Play may not accept them; " +
+                "importing from an installed PIF module or using a newer fingerprint is more reliable. " +
+                "The daemon refreshes the security patch every 2 hours (importing PIF sets its SECURITY_PATCH " +
+                "as a custom date so both stay consistent). ",
         )
     }
 }

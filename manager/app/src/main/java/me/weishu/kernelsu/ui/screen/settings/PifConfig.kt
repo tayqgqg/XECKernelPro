@@ -48,7 +48,7 @@ object PifConfig {
 
     val BUILTIN_PROFILES: List<Profile> = listOf(
         Profile(
-            "Pixel 8 Pro（Android 15）",
+            "Pixel 8 Pro (Android 15)",
             mapOf(
                 "MANUFACTURER" to "Google",
                 "BRAND" to "google",
@@ -65,7 +65,7 @@ object PifConfig {
             ),
         ),
         Profile(
-            "Pixel 7（Android 14）",
+            "Pixel 7 (Android 14)",
             mapOf(
                 "MANUFACTURER" to "Google",
                 "BRAND" to "google",
@@ -89,7 +89,7 @@ object PifConfig {
 
     suspend fun state(): Result<State> = withContext(Dispatchers.IO) {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root，读不到 /data/adb"))
+        if (!shell.isRoot) return@withContext Result.failure(Refused("No root, cannot read /data/adb"))
         val script = buildString {
             append("if [ -f '$ENABLED' ]; then echo 'ENABLED=1'; else echo 'ENABLED=0'; fi;")
             append(" echo \"COUNT=\$(grep -cE '^ro\\.' '$PROPS' 2>/dev/null)\";")
@@ -105,7 +105,7 @@ object PifConfig {
             }
         }
         val result = runCatching { shell.newJob().add(script).exec() }.getOrNull()
-            ?: return@withContext Result.failure(Refused("读取状态失败"))
+            ?: return@withContext Result.failure(Refused("Failed to read status"))
         val values = HashMap<String, String>()
         val sources = ArrayList<String>()
         for (line in result.out) {
@@ -141,14 +141,14 @@ object PifConfig {
     suspend fun importFromPath(context: Context, path: String): Result<String> =
         withContext(Dispatchers.IO) {
             val shell = awaitRootShell()
-            if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root"))
+            if (!shell.isRoot) return@withContext Result.failure(Refused("No root"))
             val local = File(context.cacheDir, "import_${System.currentTimeMillis()}.json")
             val copied = shell.newJob()
                 .add("cp -f '$path' '${local.absolutePath}' 2>/dev/null || cat '$path' > '${local.absolutePath}'")
                 .exec()
             try {
                 if (!copied.isSuccess || !local.isFile || local.length() == 0L) {
-                    return@withContext Result.failure(Refused("读不到 $path"))
+                    return@withContext Result.failure(Refused("Cannot read $path"))
                 }
                 installJson(context, local, sourceName = path)
             } finally {
@@ -165,8 +165,8 @@ object PifConfig {
             } != null && local.length() > 0
         }.getOrDefault(false)
         try {
-            if (!ok) return@withContext Result.failure(Refused("读取你选的文件失败"))
-            installJson(context, local, sourceName = uri.lastPathSegment ?: "所选文件")
+            if (!ok) return@withContext Result.failure(Refused("Failed to read the selected file"))
+            installJson(context, local, sourceName = uri.lastPathSegment ?: "Selected file")
         } finally {
             local.delete()
         }
@@ -179,9 +179,9 @@ object PifConfig {
             for ((k, v) in profile.fields) json.put(k, v)
             val local = File(context.cacheDir, "profile_${System.currentTimeMillis()}.json")
             runCatching { local.writeText(json.toString(2)) }
-                .getOrElse { return@withContext Result.failure(Refused("写临时文件失败")) }
+                .getOrElse { return@withContext Result.failure(Refused("Failed to write the temporary file")) }
             try {
-                installJson(context, local, sourceName = "内置 profile：${profile.name}")
+                installJson(context, local, sourceName = "Built-in profile: ${profile.name}")
             } finally {
                 local.delete()
             }
@@ -190,21 +190,21 @@ object PifConfig {
     /** 把一份 JSON 翻译成属性表并落盘 */
     private suspend fun installJson(context: Context, jsonFile: File, sourceName: String): Result<String> {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return Result.failure(Refused("没有 root"))
+        if (!shell.isRoot) return Result.failure(Refused("No root"))
         val obj = runCatching { JSONObject(jsonFile.readText()) }
-            .getOrElse { return Result.failure(Refused("这不像是 PIF 的 pif.json（JSON 解析失败）")) }
+            .getOrElse { return Result.failure(Refused("This does not look like a PIF pif.json (JSON parse failed)")) }
         val fingerprint = obj.optString("FINGERPRINT").takeIf { it.isNotBlank() }
             ?: obj.optString("FINGERPRINT_1").takeIf { it.isNotBlank() }
-            ?: return Result.failure(Refused("JSON 里没有 FINGERPRINT 字段"))
+            ?: return Result.failure(Refused("No FINGERPRINT field in the JSON"))
         val props = toProps(obj, fingerprint)
-        if (props.isEmpty()) return Result.failure(Refused("没能从 JSON 里解析出任何属性"))
+        if (props.isEmpty()) return Result.failure(Refused("No property could be parsed from the JSON"))
         val body = buildString {
-            append("# 由 XECKernel Ultra 管理器生成；来源：").append(sourceName).append('\n')
+            append("# Generated by XECKernel Ultra manager; source: ").append(sourceName).append('\n')
             for ((k, v) in props) append(k).append('=').append(v).append('\n')
         }
         val local = File(context.cacheDir, "pif_props_${System.currentTimeMillis()}.txt")
         runCatching { local.writeText(body) }
-            .getOrElse { return Result.failure(Refused("写临时文件失败")) }
+            .getOrElse { return Result.failure(Refused("Failed to write the temporary file")) }
         val staged = "$PIF_DIR/props.txt.new"
         val install = shell.newJob().add(
             "mkdir -p '$PIF_DIR' && cp -f '${local.absolutePath}' '$staged' && " +
@@ -214,7 +214,7 @@ object PifConfig {
         ).exec()
         local.delete()
         if (!install.isSuccess) {
-            return Result.failure(Refused("写入 $PROPS 失败：${install.err.joinToString(" ").take(160)}"))
+            return Result.failure(Refused("Failed to write $PROPS: ${install.err.joinToString(" ").take(160)}"))
         }
         // PIF 的 SECURITY_PATCH 交给守护进程当自定义日期：它每 2 小时会把
         // ro.*.security_patch 刷成这个值，和指纹里的构建日期保持自洽。
@@ -227,37 +227,37 @@ object PifConfig {
             ).exec()
             shell.newJob().add("B=/data/adb/.xudc_secure/ta-enhanced/bin/ta-enhanced; [ -x \"\$B\" ] && \"\$B\" security-patch update --force >/dev/null 2>&1; true").exec()
         }
-        return Result.success("已导入 ${props.size} 条属性（指纹：$fingerprint）")
+        return Result.success("Imported ${props.size} properties (fingerprint: $fingerprint)")
     }
 
     // ------------------------------------------------------------------ 开关 / 应用
 
     suspend fun setEnabled(enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root"))
+        if (!shell.isRoot) return@withContext Result.failure(Refused("No root"))
         val cmd = if (enabled) {
             "mkdir -p '$PIF_DIR' && touch '$ENABLED'"
         } else {
             "rm -f '$ENABLED'"
         }
         val result = runCatching { shell.newJob().add(cmd).exec() }.getOrNull()
-            ?: return@withContext Result.failure(Refused("执行失败"))
+            ?: return@withContext Result.failure(Refused("Execution failed"))
         if (result.isSuccess) Result.success(Unit)
-        else Result.failure(Refused("写入开关失败"))
+        else Result.failure(Refused("Failed to write the switch"))
     }
 
     /** 立刻重新应用（不等下次开机）。重启后属性会由 post-fs-data 再写一次。 */
     suspend fun applyNow(): Result<String> = withContext(Dispatchers.IO) {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root"))
+        if (!shell.isRoot) return@withContext Result.failure(Refused("No root"))
         val script = PIF_SCRIPTS.joinToString(" || ") { "[ -f '$it' ] && sh '$it' apply" }
         val result = runCatching { shell.newJob().add("$script; getprop ro.build.fingerprint").exec() }
-            .getOrElse { return@withContext Result.failure(Refused("执行失败")) }
+            .getOrElse { return@withContext Result.failure(Refused("Execution failed")) }
         val out = result.out.joinToString(" ").trim()
         if (result.isSuccess || out.isNotEmpty()) {
-            Result.success(out.ifEmpty { "已应用" })
+            Result.success(out.ifEmpty { "Applied" })
         } else {
-            Result.failure(Refused("pif.sh 执行失败：${result.err.joinToString(" ").take(160)}"))
+            Result.failure(Refused("pif.sh failed: ${result.err.joinToString(" ").take(160)}"))
         }
     }
 

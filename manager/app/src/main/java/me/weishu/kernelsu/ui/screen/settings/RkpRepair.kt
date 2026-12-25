@@ -56,8 +56,8 @@ object RkpRepair {
                 mode = mode,
                 usable = usable,
                 reason = when {
-                    owner != "root" -> "工具属主是 $owner，不是 root"
-                    !usable -> "工具权限 $mode 允许组/其他人写入，拒绝用它提权"
+                    owner != "root" -> "Tool owner is $owner, not root"
+                    !usable -> "Tool mode $mode is writable by group/others, refusing to run it as root"
                     else -> null
                 },
             )
@@ -70,13 +70,13 @@ object RkpRepair {
         withContext(Dispatchers.IO) {
             val local = File(context.cacheDir, "rkp_${System.currentTimeMillis()}.xml")
             val shell = awaitRootShell()
-            if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root"))
+            if (!shell.isRoot) return@withContext Result.failure(Refused("No root"))
             val copied = shell.newJob()
                 .add("cp -f '$path' '${local.absolutePath}' 2>/dev/null || cat '$path' > '${local.absolutePath}'")
                 .exec()
             try {
                 if (!copied.isSuccess || !local.isFile || local.length() == 0L) {
-                    return@withContext Result.failure(Refused("读不到 $path"))
+                    return@withContext Result.failure(Refused("Cannot read $path"))
                 }
                 install(context, local, sourceName = path)
             } finally {
@@ -93,8 +93,8 @@ object RkpRepair {
             } != null && local.length() > 0L
         }.getOrDefault(false)
         try {
-            if (!ok) return@withContext Result.failure(Refused("读取你选的文件失败"))
-            install(context, local, sourceName = uri.lastPathSegment ?: "所选文件")
+            if (!ok) return@withContext Result.failure(Refused("Failed to read the selected file"))
+            install(context, local, sourceName = uri.lastPathSegment ?: "Selected file")
         } finally {
             local.delete()
         }
@@ -103,9 +103,9 @@ object RkpRepair {
     /** 用当前在用的 keybox 重签（最常见：换了一张箱子，想真正写进 TEE）。 */
     suspend fun installLive(): Result<String> = withContext(Dispatchers.IO) {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return@withContext Result.failure(Refused("没有 root"))
+        if (!shell.isRoot) return@withContext Result.failure(Refused("No root"))
         if (!shell.newJob().add("test -f '$LIVE_KEYBOX'").exec().isSuccess) {
-            return@withContext Result.failure(Refused("$LIVE_KEYBOX 不存在"))
+            return@withContext Result.failure(Refused("$LIVE_KEYBOX does not exist"))
         }
         runInstall(shell, LIVE_KEYBOX)
     }
@@ -114,32 +114,32 @@ object RkpRepair {
 
     private suspend fun install(context: Context, jsonFile: File, sourceName: String): Result<String> {
         val shell = awaitRootShell()
-        if (!shell.isRoot) return Result.failure(Refused("没有 root"))
+        if (!shell.isRoot) return Result.failure(Refused("No root"))
         val text = runCatching { jsonFile.readText().take(8192) }
-            .getOrElse { return Result.failure(Refused("读文件失败")) }
+            .getOrElse { return Result.failure(Refused("Failed to read the file")) }
         if (!text.contains("<Keybox") && !text.contains("<AndroidAttestation")) {
-            return Result.failure(Refused("这不像 keybox XML（找不到 <Keybox> 元素）"))
+            return Result.failure(Refused("This does not look like a keybox XML (no <Keybox> element)"))
         }
         val staged = "/data/adb/.xudc_secure/rkp_install.xml"
         val put = shell.newJob().add(
             "mkdir -p /data/adb/.xudc_secure && cp -f '${jsonFile.absolutePath}' '$staged' && " +
                 "chmod 600 '$staged'",
         ).exec()
-        if (!put.isSuccess) return Result.failure(Refused("把 keybox 放进 /data/adb 失败"))
+        if (!put.isSuccess) return Result.failure(Refused("Failed to put the keybox into /data/adb"))
         return runInstall(shell, staged, sourceName)
     }
 
     private suspend fun runInstall(shell: Shell, keyboxPath: String, sourceName: String? = null): Result<String> {
         val tool = probeTool()
-            ?: return Result.failure(Refused("这台机器没有厂商重签工具（KmInstallKeybox），只能软件伪造"))
+            ?: return Result.failure(Refused("This device has no vendor re-signing tool (KmInstallKeybox), only software spoofing"))
         if (!tool.usable) {
-            return Result.failure(Refused("厂商工具不可用：${tool.reason}"))
+            return Result.failure(Refused("Vendor tool unavailable: ${tool.reason}"))
         }
         val deviceId = shell.newJob()
             .add("sed -n 's/.*DeviceID=\"\\([^\"]*\\)\".*/\\1/p' '$keyboxPath' 2>/dev/null | head -n1")
             .exec().out.firstOrNull()?.trim().orEmpty()
         if (deviceId.isEmpty()) {
-            return Result.failure(Refused("keybox 里没有 DeviceID，厂商工具需要它"))
+            return Result.failure(Refused("No DeviceID in the keybox, the vendor tool requires it"))
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val backup = "$LIVE_KEYBOX.bak-$stamp"
@@ -161,17 +161,17 @@ object RkpRepair {
         if (exit != 0) {
             return Result.failure(
                 Refused(
-                    "厂商工具返回 ${exit ?: "?"}：" +
-                        output.replace(Regex("XEC_EXIT=\\d+"), "").trim().take(240).ifEmpty { "无输出" },
+                    "Vendor tool returned ${exit ?: "?"}: " +
+                        output.replace(Regex("XEC_EXIT=\\d+"), "").trim().take(240).ifEmpty { "no output" },
                 ),
             )
         }
         // 写回后拉起引擎（引擎要在开机后重新接管 keystore）
         val restart = TeeDiagnostics.restartEngine(probeEngineDir(shell))
-        val note = if (restart.isSuccess) "，引擎已重启" else "，但引擎没能重启（下次开机会拉起）"
+        val note = if (restart.isSuccess) ", engine restarted" else ", but the engine failed to restart (it starts on next boot)"
         return Result.success(
-            "已用 ${tool.path} 把 keybox 写回 TEE（DeviceID=$deviceId" +
-                (sourceName?.let { "，来源 $it" } ?: "") + "）$note；旧箱子备份在 $backup",
+            "Wrote the keybox back to TEE with ${tool.path} (DeviceID=$deviceId" +
+                (sourceName?.let { ", source $it" } ?: "") + ")$note; old keybox backed up at $backup",
         )
     }
 
