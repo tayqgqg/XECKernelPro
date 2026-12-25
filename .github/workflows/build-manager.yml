@@ -458,3 +458,29 @@ jobs:
         with:
           name: manager
           path: dist/*.apk
+
+  release-android10:
+    needs: repack-manager
+    if: always() && github.ref == 'refs/heads/android10' && needs.repack-manager.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed manager
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: manager
+          path: dist
+      - name: Publish release for the in-app updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          apk=$(ls dist/*-release.apk | head -n 1)
+          code=$(echo "$apk" | sed -E 's/.*_([0-9]+)-release\.apk/\1/')
+          tag="android10-v$code"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "Android 10 v$code" --notes "Build $code"
+          fi

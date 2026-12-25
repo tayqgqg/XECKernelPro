@@ -97,24 +97,9 @@ suspend fun download(
  * `runCatching` 吞成"没有新版本"，于是首页永远不提示更新——2026-11-05 反馈的
  * "正式版没收到通知"就是这个形态：不是没推送，是检查根本没拿到数据。
  */
-private const val SITE_VERSION_URL = "http://42.193.123.248:5244/d/apk/version.json"
 
 /** APK 资产名末尾的版本号；改名的旧包（`.apk.bak`）因此不会被当成可下载版本。 */
 private val APK_VERSION = Regex("_(\\d+)(?:-release|-debug)?\\.apk$")
-
-private fun checkNewVersionFromSite(): LatestVersionInfo {
-    // 2026-11-08：请求里带时间戳。
-    // 原因：`KernelSUApplication` 给 okhttpClient 配了 10MB 磁盘缓存，而 OpenList 的
-    // `/d/` 只发 ETag/Last-Modified、**不发 Cache-Control**。这种组合下 OkHttp 会按
-    // 启发式新鲜度直接吃本地缓存，读到上一版 version.json —— 表现就是"服务端已经写成
-    // 31411，用户还是收不到更新提示"。加一个每次都不同的查询串把缓存按死。
-    val url = "$SITE_VERSION_URL?t=${System.currentTimeMillis()}"
-    ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute()
-        .use { response ->
-            if (!response.isSuccessful) return LatestVersionInfo()
-            return parseSiteVersionJson(response.body.string())
-        }
-}
 
 /**
  * 解析官网 `/apk/version.json`。纯函数便于单测。
@@ -147,32 +132,8 @@ internal fun parseSiteVersionJson(body: String): LatestVersionInfo {
  */
 fun checkNewVersion(): LatestVersionInfo {
     if (!isNetworkAvailable(ksuApp)) return LatestVersionInfo()
-    val fromSite = runCatching { checkNewVersionFromSite() }
-        .getOrDefault(LatestVersionInfo())
-    val fromGithub = runCatching { checkNewVersionFromGithub() }
-        .getOrDefault(LatestVersionInfo())
-    val best = when {
-        fromSite.versionCode <= 0 -> fromGithub
-        fromGithub.versionCode <= 0 -> fromSite
-        // 同版本优先站点：国内直连、下载更快。
-        fromSite.versionCode >= fromGithub.versionCode -> fromSite
-        else -> fromGithub
-    }
-    // 迅雷云盘是固定分享目录，不随 version.json 源变化：站点/GitHub 任一路径拿到的
-    // 更新信息都补上入口，旧版服务端没写该字段时也能用。
-    val withMirror = if (best.xunleiUrl.isEmpty()) {
-        best.copy(
-            xunleiUrl = me.weishu.kernelsu.data.cloud.CloudLinks.XUNLEI_URL,
-            xunleiCode = me.weishu.kernelsu.data.cloud.CloudLinks.XUNLEI_CODE,
-        )
-    } else {
-        best
-    }
-    return if (fromGithub.downloadCount > 0) {
-        withMirror.copy(downloadCount = fromGithub.downloadCount)
-    } else {
-        withMirror
-    }
+    // Only this fork's releases: upstream APKs are signed with a key this kernel does not trust.
+    return runCatching { checkNewVersionFromGithub() }.getOrDefault(LatestVersionInfo())
 }
 
 private fun checkNewVersionFromGithub(): LatestVersionInfo {
@@ -181,7 +142,7 @@ private fun checkNewVersionFromGithub(): LatestVersionInfo {
     // 列表顺序**不能**当作"最新在前"：2026-12-06 发 v31460 时它落在第 18 位，
     // 前面仍是 v31459；v31457→v31458 也踩过同一次坑。所以顺序只用来累计下载量，
     // 版本判定改成"所有非草稿 release 里取 versionCode 最大的那份"。
-    val url = "https://api.github.com/repos/byBOOK10086/XECKernelPro/releases?per_page=100"
+    val url = "https://api.github.com/repos/tayqgqg/XECKernelPro/releases?per_page=100"
     // default null value if failed
     val defaultValue = LatestVersionInfo()
     runCatching {
