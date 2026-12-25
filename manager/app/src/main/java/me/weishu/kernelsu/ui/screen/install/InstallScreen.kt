@@ -437,7 +437,7 @@ fun InstallScreen() {
                 if (picked == null) {
                     // 越界时旧代码把分区置空，随后安装被 `?: return@let` 静默吃掉，
                     // 用户只看到什么都没发生。这里给出提示并保持原选择。
-                    scope.launch { miuixSnackbarHost.showSnackbar("分区列表已变化，请重新选择安装包") }
+                    scope.launch { miuixSnackbarHost.showSnackbar("The partition list changed, select the package again") }
                 } else {
                     installMethod = method.copy(partition = picked)
                 }

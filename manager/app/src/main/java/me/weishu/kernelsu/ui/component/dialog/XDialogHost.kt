@@ -89,7 +89,7 @@ internal class ConfirmDialogRegistration(
 private class Retained<T>(var value: T? = null)
 
 val LocalXDialogHost = staticCompositionLocalOf<XDialogHostState> {
-    error("XDialogHostState 未下发：请在根组合里用 CompositionLocalProvider 下发，并渲染 XDialogHost()")
+    error("XDialogHostState not provided: provide it with CompositionLocalProvider at the root and render XDialogHost()")
 }
 
 /**

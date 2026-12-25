@@ -109,9 +109,9 @@ fun XecScoreCard(
                 // 审计 P1（2026-11-09）：原来 `healthy` 只要 ≥75 就写成"九项全部通过"，
                 // 而且分母错用项数（显示成 100 / 9）。改成按实际通过项说话。
                 text = if (total > 0 && passed == total) {
-                    "全部 $total 项通过"
+                    "All $total checks passed"
                 } else {
-                    "$passed / $total 项通过，点开看明细"
+                    "$passed / $total passed, tap for details"
                 },
                 fontSize = 13.sp,
                 color = Xc.colors.textSecondary,
@@ -157,19 +157,19 @@ fun XecScoreCard(
                 Column(modifier = Modifier.weight(1f)) {
                     ScoreMetric(
                         label = "Root",
-                        value = if (state.isRootAvailable) "可用" else "未启用",
+                        value = if (state.isRootAvailable) "Available" else "Disabled",
                     )
                     ScoreMetric(
-                        label = "运行模式",
+                        label = "Mode",
                         value = when {
                             state.lkmMode == true -> "LKM"
-                            state.ksuVersion != null -> "内核态"
-                            else -> "未安装"
+                            state.ksuVersion != null -> "Kernel"
+                            else -> "Not installed"
                         },
                     )
                     ScoreMetric(
-                        label = "守护进程",
-                        value = if (state.isDaemonPresent) "在线" else "离线",
+                        label = "Daemon",
+                        value = if (state.isDaemonPresent) "Online" else "Offline",
                     )
                 }
             }
@@ -186,7 +186,7 @@ private fun RankBadge(rank: String, healthy: Boolean) {
             .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         Text(
-            text = "$rank 级",
+            text = "Rank $rank",
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,

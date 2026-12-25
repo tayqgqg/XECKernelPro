@@ -303,7 +303,7 @@ class GhostLockRunner(context: Context) {
                 RunOutcome(true, exitCode, "KernelSU module loaded")
             } else if (enforceBroken) {
                 onLog("<-> SELinux enforcing was NOT restored; device is permissive until reboot")
-                RunOutcome(false, exitCode, "提权完成但 SELinux 没能恢复到强制模式，请立即重启")
+                RunOutcome(false, exitCode, "Privilege escalation finished but SELinux could not be restored to enforcing; reboot now")
             } else {
                 val stuck = lastStuckStep()
                 RunOutcome(

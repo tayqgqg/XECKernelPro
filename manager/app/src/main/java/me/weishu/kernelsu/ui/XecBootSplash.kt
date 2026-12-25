@@ -161,7 +161,7 @@ fun XecBootSplash(visible: Boolean) {
                 )
             }
             Text(
-                text = "设备安全，第一眼可见",
+                text = "Device security at first glance",
                 color = Xc.colors.textMuted,
                 fontSize = 12.sp,
                 modifier = Modifier

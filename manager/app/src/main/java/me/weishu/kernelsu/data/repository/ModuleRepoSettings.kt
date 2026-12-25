@@ -83,13 +83,13 @@ object ModuleRepoSettings {
 
     /** 给人看的源名字：自家仓库/官方仓库说清楚，其它情况退回主机名。 */
     fun labelOf(url: String): String = when {
-        url.contains("42.193.123.248:5244/d/modrepo") -> "XECKernel Ultra 模块仓库（国内镜像）"
+        url.contains("42.193.123.248:5244/d/modrepo") -> "XECKernel Ultra module repo (China mirror)"
 
         url.contains("XECKernelPro-Modules") && url.contains("jsdelivr") ->
-            "XECKernel Ultra 模块仓库（jsDelivr）"
+            "XECKernel Ultra module repo (jsDelivr)"
 
-        url.contains("XECKernelPro-Modules") -> "XECKernel Ultra 模块仓库（GitHub raw）"
-        url == OFFICIAL_URL || url == OFFICIAL_LEGACY_URL -> "官方模块仓库"
+        url.contains("XECKernelPro-Modules") -> "XECKernel Ultra module repo (GitHub raw)"
+        url == OFFICIAL_URL || url == OFFICIAL_LEGACY_URL -> "Official module repo"
         else -> hostOf(url)
     }
 }

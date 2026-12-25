@@ -96,7 +96,7 @@ fun XecScoreCard(result: XecScoreResult) {
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "${result.items.size} 项检查 · ${result.passed} 项通过",
+                text = "${result.items.size} checks · ${result.passed} passed",
                 fontSize = XcType.caption,
                 color = Xc.colors.textMuted,
             )

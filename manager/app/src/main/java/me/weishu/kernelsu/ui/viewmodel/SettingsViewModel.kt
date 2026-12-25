@@ -486,7 +486,7 @@ class SettingsViewModel(
             val result = runCatching { TeeAttestation.probe() }.getOrNull()
             val keyboxTrusted = _uiState.value.teeDiagnostics?.keybox?.ok
             val summary = result?.let { TeeAttestation.summary(it, keyboxTrusted) }
-                ?: "硬件证明探测异常（无法读取 AndroidKeyStore）"
+                ?: "Hardware attestation probe failed (cannot read AndroidKeyStore)"
             _uiState.update {
                 it.copy(teeAttestationBusy = false, teeAttestationSummary = summary)
             }
@@ -499,7 +499,7 @@ class SettingsViewModel(
         _uiState.update { it.copy(teeVendorRepairBusy = true, teeVendorRepairMessage = null) }
         viewModelScope.launch(Dispatchers.IO) {
             val result = RkpRepair.installLive()
-            val message = result.getOrElse { it.message ?: "厂商 RKP 重签失败" }
+            val message = result.getOrElse { it.message ?: "Vendor RKP re-signing failed" }
             val snapshot = runCatching { TeeDiagnostics.probe(fresh = true) }.getOrNull()
             _uiState.update {
                 it.copy(

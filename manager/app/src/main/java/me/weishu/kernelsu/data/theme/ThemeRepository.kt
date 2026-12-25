@@ -103,7 +103,7 @@ object ThemeRepository {
 
     private fun load(dir: File): Entry {
         val manifest = File(dir, ThemeCodec.MANIFEST)
-        if (!manifest.isFile) throw ThemeCodec.InvalidTheme("${dir.name} 里没有 ${ThemeCodec.MANIFEST}")
+        if (!manifest.isFile) throw ThemeCodec.InvalidTheme("${dir.name} has no ${ThemeCodec.MANIFEST}")
         val spec = ThemeCodec.parseSpec(manifest.readText(Charsets.UTF_8))
         val origin = when {
             File(dir, ".store").isFile -> Origin.STORE
@@ -134,7 +134,7 @@ object ThemeRepository {
         var replaced = false
         var savedOld = false
         staging.deleteRecursively()
-        if (!staging.mkdirs()) throw ThemeCodec.InvalidTheme("无法创建 ${staging.absolutePath}")
+        if (!staging.mkdirs()) throw ThemeCodec.InvalidTheme("Cannot create ${staging.absolutePath}")
         try {
             File(staging, ThemeCodec.MANIFEST).writeText(ThemeCodec.toJson(spec), Charsets.UTF_8)
             val darkName = writeAsset(staging, "background-dark.jpg", assets.byName(spec.backgroundDark))
@@ -184,11 +184,11 @@ object ThemeRepository {
                 Origin.LOCAL -> Unit
             }
             if (dir.exists() && !dir.renameTo(backup)) {
-                throw ThemeCodec.InvalidTheme("无法替换已存在的主题目录 ${dir.absolutePath}")
+                throw ThemeCodec.InvalidTheme("Cannot replace the existing theme directory ${dir.absolutePath}")
             }
             savedOld = backup.exists()
             if (!staging.renameTo(dir)) {
-                throw ThemeCodec.InvalidTheme("无法安装主题 ${spec.id}")
+                throw ThemeCodec.InvalidTheme("Cannot install theme ${spec.id}")
             }
             replaced = true
             val entry = load(dir)
@@ -197,7 +197,7 @@ object ThemeRepository {
             entry
         } catch (e: Throwable) {
             if (replaced) dir.deleteRecursively()
-            if (savedOld) check(backup.renameTo(dir)) { "无法恢复主题 ${spec.id}，备份保留在 $backup" }
+            if (savedOld) check(backup.renameTo(dir)) { "Cannot restore theme ${spec.id}, backup kept at $backup" }
             throw e
         } finally {
             if (staging.exists()) staging.deleteRecursively()
@@ -225,7 +225,7 @@ object ThemeRepository {
 
     /** 导出成 `.xectheme`（含背景图、区块图、模式牌资产与预览图）。 */
     fun export(context: Context, id: String): ByteArray {
-        val entry = find(context, id) ?: throw ThemeCodec.InvalidTheme("主题 $id 不在本地")
+        val entry = find(context, id) ?: throw ThemeCodec.InvalidTheme("Theme $id is not available locally")
         val backgrounds = LinkedHashMap<String, ByteArray>()
         val spec = entry.spec
         spec.backgroundDark?.let { name ->

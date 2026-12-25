@@ -161,11 +161,11 @@ object ThemeStoreSettings {
     }
 
     fun labelOf(url: String): String = when {
-        isDomestic(url) -> "XEC 主题仓库（国内镜像）"
-        url.contains("XECKernelPro-Themes") && url.contains("jsdelivr") -> "XEC 主题仓库（jsDelivr）"
+        isDomestic(url) -> "XEC theme repo (China mirror)"
+        url.contains("XECKernelPro-Themes") && url.contains("jsdelivr") -> "XEC theme repo (jsDelivr)"
         url.contains("XECKernelPro-Themes") && url.contains("raw.githubusercontent") ->
-            "XEC 主题仓库（GitHub raw）"
-        url.contains("XECKernelPro-Themes") -> "XEC 主题仓库"
+            "XEC theme repo (GitHub raw)"
+        url.contains("XECKernelPro-Themes") -> "XEC theme repo"
         else -> url.substringAfter("://").substringBefore('/').ifEmpty { url }
     }
 }

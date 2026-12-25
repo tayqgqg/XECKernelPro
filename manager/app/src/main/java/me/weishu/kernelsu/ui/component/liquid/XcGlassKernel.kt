@@ -40,6 +40,6 @@ internal object XcGlassKernel {
     fun trip(cause: Throwable) {
         if (current == Kernel.LEGACY) return
         current = Kernel.LEGACY
-        Log.w(TAG, "新液态玻璃内核不可用，已回退到旧内核", cause)
+        Log.w(TAG, "New liquid glass kernel unavailable, fell back to the old one", cause)
     }
 }

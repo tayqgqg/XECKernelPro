@@ -43,7 +43,7 @@ object ThemeApplier {
         themeResult {
             ThemeRepository.mutationMutex.withLock {
                 val entry = ThemeRepository.find(context, id)
-                    ?: throw ThemeCodec.InvalidTheme("主题 $id 不在本地")
+                    ?: throw ThemeCodec.InvalidTheme("Theme $id is not available locally")
                 applyLocked(context, entry)
             }
         }

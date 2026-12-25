@@ -196,9 +196,9 @@ object ThemeCodec {
 
     /** 解析一个 `.xectheme`。任何不合规都抛 [InvalidTheme]，`message` 直接能给人看。 */
     fun read(bytes: ByteArray): Package {
-        if (bytes.isEmpty()) throw InvalidTheme("主题包是空的")
+        if (bytes.isEmpty()) throw InvalidTheme("Theme package is empty")
         if (bytes.size > MAX_PACKAGE_BYTES) {
-            throw InvalidTheme("主题包太大：${bytes.size / 1024 / 1024} MB（上限 24 MB）")
+            throw InvalidTheme("Theme package is too large: ${bytes.size / 1024 / 1024} MB (limit 24 MB)")
         }
         val files = LinkedHashMap<String, ByteArray>()
         var manifest: String? = null
@@ -208,14 +208,14 @@ object ThemeCodec {
                 val entry: ZipEntry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
                 count += 1
-                if (count > MAX_ENTRIES) throw InvalidTheme("主题包条目太多（上限 $MAX_ENTRIES）")
+                if (count > MAX_ENTRIES) throw InvalidTheme("Theme package has too many entries (limit $MAX_ENTRIES)")
                 val name = entry.name
                 if (name.startsWith("/") || name.contains("..") || name.contains('\\')) {
-                    throw InvalidTheme("主题包里有非法条目名：$name")
+                    throw InvalidTheme("Theme package has an invalid entry name: $name")
                 }
                 val lower = name.lowercase()
                 if (FORBIDDEN_SUFFIX.any { lower.endsWith(it) }) {
-                    throw InvalidTheme("主题包里不允许放可执行文件：$name")
+                    throw InvalidTheme("Executables are not allowed in a theme package: $name")
                 }
                 val data = zip.readBytesCapped(MAX_ASSET_BYTES)
                 if (name == MANIFEST) {
@@ -225,18 +225,18 @@ object ThemeCodec {
                 }
             }
         }
-        val text = manifest ?: throw InvalidTheme("主题包里没有 $MANIFEST")
+        val text = manifest ?: throw InvalidTheme("Theme package has no $MANIFEST")
         val spec = parseSpec(text)
         // 声明的模式牌资产必须真的在包里：modeBadge 是 schema 2 的新格式，可以严格——
         // "声明了却缺失"十有八九是作者打错了条目名，装上去只会得到静默半应用。
         spec.modeBadge?.image?.let { name ->
             if (spec.modeBadgeImage(files) == null) {
-                throw InvalidTheme("模式牌底图 \"$name\" 不在主题包里")
+                throw InvalidTheme("Mode card background \"$name\" is not in the theme package")
             }
         }
         spec.modeBadge?.font?.let { name ->
             val font = spec.modeBadgeFont(files)
-                ?: throw InvalidTheme("模式牌字体 \"$name\" 不在主题包里")
+                ?: throw InvalidTheme("Mode card font \"$name\" is not in the theme package")
             ThemeFont.validateHeader(font)
         }
         spec.globalFont?.let { name ->
@@ -254,7 +254,7 @@ object ThemeCodec {
             val n = read(buf)
             if (n < 0) break
             total += n
-            if (total > limit) throw InvalidTheme("主题包里有单个条目超过 ${limit / 1024 / 1024} MB")
+            if (total > limit) throw InvalidTheme("Theme package has an entry larger than ${limit / 1024 / 1024} MB")
             out.write(buf, 0, n)
         }
         return out.toByteArray()
@@ -264,20 +264,20 @@ object ThemeCodec {
         val json = try {
             JSONObject(text)
         } catch (e: Exception) {
-            throw InvalidTheme("theme.json 不是合法 JSON：${e.message}")
+            throw InvalidTheme("theme.json is not valid JSON: ${e.message}")
         }
         if (json.optInt("schema", 0) !in SCHEMA_MIN..SCHEMA) {
-            throw InvalidTheme("主题包的 schema 不在 $SCHEMA_MIN..$SCHEMA 范围内（这个包可能是更新版本的管理器导出的）")
+            throw InvalidTheme("Theme schema is outside $SCHEMA_MIN..$SCHEMA (the package may come from a newer manager)")
         }
         val id = json.optString("id", "").trim()
         if (!ID_RE.matches(id)) {
-            throw InvalidTheme("主题 id 不合法：\"$id\"（要求字母开头，只含字母数字 . _ -，2~64 位）")
+            throw InvalidTheme("Invalid theme id: \"$id\" (start with a letter; letters, digits, . _ - only; 2-64 characters)")
         }
         val name = json.optString("name", "").trim()
-        if (name.isEmpty()) throw InvalidTheme("主题缺少 name")
+        if (name.isEmpty()) throw InvalidTheme("Theme is missing name")
         val version = json.optString("version", "").trim().ifEmpty { "1.0" }
         val versionCode = json.optInt("versionCode", 0).takeIf { it > 0 }
-            ?: throw InvalidTheme("主题缺少合法的 versionCode")
+            ?: throw InvalidTheme("Theme is missing a valid versionCode")
 
         val colors = json.optJSONObject("colors")
         val dark = colorMap(colors?.optJSONObject("dark"), "colors.dark")
@@ -427,7 +427,7 @@ object ThemeCodec {
             if (value.isEmpty()) return@forEach
             // 统一成 #AARRGGBB 便于后面直接解析；不够 8 位就补满不透明的 FF。
             out[key] = normalizeHex(value)
-                ?: throw InvalidTheme("$where.$key 不是 #RRGGBB / #AARRGGBB：\"$value\"")
+                ?: throw InvalidTheme("$where.$key is not #RRGGBB / #AARRGGBB: \"$value\"")
         }
         return out
     }
@@ -513,7 +513,7 @@ object ThemeCodec {
                 zip.closeEntry()
             }
         }
-        if (out.size() > MAX_PACKAGE_BYTES) throw InvalidTheme("主题包超过 24 MB，请缩小字体或背景图后再导出")
+        if (out.size() > MAX_PACKAGE_BYTES) throw InvalidTheme("Theme package exceeds 24 MB; shrink the fonts or background images and export again")
         return out.toByteArray()
     }
 
