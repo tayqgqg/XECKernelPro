@@ -85,7 +85,7 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                say("操作失败：${t.message ?: t.javaClass.simpleName}")
+                say("Operation failed: ${t.message ?: t.javaClass.simpleName}")
             } finally {
                 busy = false
             }
@@ -99,13 +99,13 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
             launchBusy {
                 val message = if (which == BackupKind.Modules) {
                     ModuleBackupOps.backupModules(context, uri).fold(
-                        onSuccess = { "已备份 ${it.modules.size} 个模块（${it.bytes / 1024} KB）：${it.modules.joinToString("、")}" },
-                        onFailure = { "备份失败：${it.message}" },
+                        onSuccess = { "Backed up ${it.modules.size} modules (${it.bytes / 1024} KB): ${it.modules.joinToString("、")}" },
+                        onFailure = { "Backup failed: ${it.message}" },
                     )
                 } else {
                     ModuleBackupOps.backupAllowlist(context, uri).fold(
-                        onSuccess = { "已备份授权表（${it / 1024} KB）" },
-                        onFailure = { "备份失败：${it.message}" },
+                        onSuccess = { "Superuser grants backed up (${it / 1024} KB)" },
+                        onFailure = { "Backup failed: ${it.message}" },
                     )
                 }
                 say(message)
@@ -126,47 +126,47 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
                         val skippedNote = if (done.skipped.isEmpty()) {
                             ""
                         } else {
-                            "\n\n⚠️ 有 ${done.skipped.size} 个没恢复：" +
+                            "\n\n⚠️ ${done.skipped.size} not restored:" +
                                 done.skipped.joinToString("\n") { "· ${it.id} —— ${it.reason}" }
                         }
                         val answer = confirm.awaitConfirm(
-                            title = "已放入 $count 个模块",
-                            content = "它们被解到 `modules_update`，**重启后**才由 ksud 合并生效；" +
-                                "不重启就等于没恢复。\n\n" +
-                                "恢复的模块：${done.installed.joinToString("、")}\n\n" +
-                                "注意：恢复是**叠加**的 —— 备份里没有的现有模块不会被删除，" +
-                                "同名模块会被这份备份覆盖；备份里带 `disable` 标记的模块恢复后仍是禁用。" +
-                                "带 `initrc/`、`preinit/` 的模块要等到**再下一次**开机才装进 modules.rc。" +
+                            title = "$count modules staged",
+                            content = "They were unpacked to `modules_update` and ksud merges them only **after a reboot**; " +
+                                "without a reboot nothing is restored.\n\n" +
+                                "Restored modules: ${done.installed.joinToString("、")}\n\n" +
+                                "Note: restore is **additive**. Existing modules that are not in the backup are kept, " +
+                                "modules with the same name are overwritten, and modules marked `disable` in the backup stay disabled." +
+                                "Modules with `initrc/` or `preinit/` reach modules.rc only on the **boot after that**." +
                                 skippedNote + "\n\n" +
-                                "现在重启，还是稍后自己重启？（模块已经排队，**下次开机一定生效**；" +
-                                "「稍后」只是把重启推后，不是撤销）",
+                                "Reboot now, or later? (The modules are queued and **take effect on the next boot**; " +
+                                "\"Later\" only postpones the reboot, it does not undo anything.)",
                             markdown = true,
-                            confirm = "立即重启",
-                            dismiss = "稍后",
+                            confirm = "Reboot now",
+                            dismiss = "Later",
                         )
                         if (answer == ConfirmResult.Confirmed) {
                             ModuleBackupOps.reboot()
                         }
-                    }.onFailure { say("恢复失败：${it.message}") }
+                    }.onFailure { say("Restore failed: ${it.message}") }
                 } else {
                     val result = ModuleBackupOps.restoreAllowlist(context, uri)
                     result.onSuccess {
                         val answer = confirm.awaitConfirm(
-                            title = "授权表已写入",
-                            content = "内核**只在开机时**读 `/data/adb/ksu/.allowlist`，" +
-                                "运行期没有重新加载的通道 —— 所以**重启后才会生效**。\n\n" +
-                                "⚠️ 重启之前**不要再动任何授权**：那样内核会把当前内存里的旧表" +
-                                "整表写回，刚恢复的内容会被覆盖。\n\n" +
-                                "如果这份备份里不含本管理器自己，重启后管理器会失去 root，" +
-                                "那种情况只能重刷内核恢复。原表已留了一份 `.allowlist.bak-*`。",
+                            title = "Superuser grants written",
+                            content = "The kernel reads `/data/adb/ksu/.allowlist` **only at boot** " +
+                                "and cannot reload it while running, so it **takes effect after a reboot**.\n\n" +
+                                "⚠️ Do **not change any grant** before rebooting, or the kernel writes its old in-memory table " +
+                                "back over the restored one.\n\n" +
+                                "If this backup does not include this manager, the manager loses root after the reboot and " +
+                                "only reflashing the kernel recovers it. A copy of the old table is kept as `.allowlist.bak-*`.",
                             markdown = true,
-                            confirm = "立即重启",
-                            dismiss = "稍后",
+                            confirm = "Reboot now",
+                            dismiss = "Later",
                         )
                         if (answer == ConfirmResult.Confirmed) {
                             ModuleBackupOps.reboot()
                         }
-                    }.onFailure { say("恢复失败：${it.message}") }
+                    }.onFailure { say("Restore failed: ${it.message}") }
                 }
             }
         }
@@ -174,7 +174,7 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
 
     Xc8Panel(modifier = modifier.padding(top = 12.dp)) {
         Xc8Row(
-            title = "备份模块",
+            title = "Back up modules",
             leading = Icons.Rounded.Archive,
             enabled = !busy && rootReady,
             onClick = {
@@ -183,7 +183,7 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
             },
         )
         Xc8Row(
-            title = "恢复模块",
+            title = "Restore modules",
             leading = Icons.Rounded.Unarchive,
             enabled = !busy && rootReady,
             onClick = {
@@ -192,7 +192,7 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
             },
         )
         Xc8Row(
-            title = "备份超级用户授权",
+            title = "Back up superuser grants",
             leading = Icons.Rounded.Security,
             enabled = !busy && rootReady,
             onClick = {
@@ -201,7 +201,7 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
             },
         )
         Xc8Row(
-            title = "恢复超级用户授权",
+            title = "Restore superuser grants",
             leading = Icons.Rounded.Security,
             enabled = !busy && rootReady,
             onClick = {
@@ -211,9 +211,9 @@ fun ModuleBackupSection(modifier: Modifier = Modifier) {
         )
         if (rootGranted == false) {
             Xc8Note(
-                text = "当前拿不到 root shell，四项操作都不可用：请先在「授权」里确认本管理器有 " +
-                    "root，或换上与安装包同一版本的内核（管理器没被内核认成 manager 时，页面上" +
-                    "的模块更新检查等设置也会一并消失）。",
+                text = "No root shell, so all four actions are unavailable. Check in Superuser that this manager has " +
+                    "root, or flash the kernel matching this package (if the kernel does not recognize the manager, " +
+                    "settings such as module update checks also disappear).",
             )
         }
     }

@@ -127,12 +127,12 @@ object ModuleBackupOps {
         withContext(Dispatchers.IO) {
             val shell = rootShell()
             if (!shell.isRoot) {
-                return@withContext Result.failure(Refused("没有 root（等不到提权），模块目录读不了"))
+                return@withContext Result.failure(Refused("No root (elevation failed), cannot read the module directory"))
             }
             val tar = tarCmd(shell)
-                ?: return@withContext Result.failure(Refused("这个系统上没有可用的 tar（toybox/busybox 都没有）"))
+                ?: return@withContext Result.failure(Refused("No usable tar on this system (neither toybox nor busybox)"))
             if (!exec(shell, "test -d '$MODULES_DIR'").isSuccess) {
-                return@withContext Result.failure(Refused("$MODULES_DIR 不存在：这台机器还没装过模块"))
+                return@withContext Result.failure(Refused("$MODULES_DIR does not exist: no module has been installed on this device"))
             }
             // 空间预检：模块目录动辄几百 MB，写满 /data 会把系统拖垮。
             val needKb = exec(shell, "du -sk '$MODULES_DIR' 2>/dev/null").out
@@ -142,8 +142,8 @@ object ModuleBackupOps {
                 if (needKb > freeKb) {
                     return@withContext Result.failure(
                         Refused(
-                            "$MODULES_DIR 约 ${needKb / 1024} MB，比临时目录可用的 " +
-                                "${freeKb / 1024} MB 大，打包会中途写满存储 —— 先清一点空间再备份",
+                            "$MODULES_DIR is about ${needKb / 1024} MB, more than the " +
+                                "${freeKb / 1024} MB free for temporary files. Free some space before backing up",
                         ),
                     )
                 }
@@ -152,28 +152,28 @@ object ModuleBackupOps {
             // streamToUri 之前被取消），所以从创建那一刻就进 try/finally。
             val out = File(context.cacheDir, "modules_${stamp()}_${System.nanoTime() % 100000}.tar")
             if (!prepareArchive(out)) {
-                return@withContext Result.failure(Refused("应用临时目录不可写，无法创建归档"))
+                return@withContext Result.failure(Refused("The app temporary directory is not writable, cannot create the archive"))
             }
             try {
                 val packed = exec(shell, "$tar -cf '${out.absolutePath}' -C '$MODULES_DIR' .")
                 if (!packed.isSuccess || !out.isFile || out.length() == 0L) {
-                    return@withContext Result.failure(Refused(detail(packed, "tar 打包失败")))
+                    return@withContext Result.failure(Refused(detail(packed, "tar packing failed")))
                 }
                 ensureActive()
                 // 以归档本身为准：能解析出模块 id 才算备份成功，"ls | wc -l" 不再参与判断。
                 val entries = TarScan.readEntries(out, allowModuleLinks = true)
                     ?: return@withContext Result.failure(
-                        Refused("打出来的 tar 我们自己读不了（tar 实现不兼容），已放弃这次备份"),
+                        Refused("The created tar cannot be read back (incompatible tar), backup discarded"),
                     )
                 val ids = TarScan.moduleIds(entries)
                 if (ids.isEmpty()) {
                     return@withContext Result.failure(
-                        Refused("$MODULES_DIR 里没有模块目录（只有散文件或空目录）"),
+                        Refused("No module directory in $MODULES_DIR (only loose files or empty directories)"),
                     )
                 }
                 val bytes = out.length()
                 if (!streamToUri(context, out, uri)) {
-                    return@withContext Result.failure(Refused("写入你选的文件失败"))
+                    return@withContext Result.failure(Refused("Failed to write the selected file"))
                 }
                 Result.success(BackupResult(ids, bytes))
             } finally {
@@ -186,24 +186,24 @@ object ModuleBackupOps {
         withContext(Dispatchers.IO) {
             val shell = rootShell()
             if (!shell.isRoot) {
-                return@withContext Result.failure(Refused("没有 root，授权表读不了"))
+                return@withContext Result.failure(Refused("No root, cannot read the grant table"))
             }
-            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("没有可用的 tar"))
+            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("No usable tar"))
             if (!exec(shell, "test -f '$KSU_DIR/$ALLOWLIST'").isSuccess) {
-                return@withContext Result.failure(Refused("$KSU_DIR/$ALLOWLIST 不存在：这台机器还没有任何授权记录"))
+                return@withContext Result.failure(Refused("$KSU_DIR/$ALLOWLIST does not exist: this device has no grant records yet"))
             }
             val out = File(context.cacheDir, "allowlist_${stamp()}_${System.nanoTime() % 100000}.tar")
             if (!prepareArchive(out)) {
-                return@withContext Result.failure(Refused("应用临时目录不可写，无法创建归档"))
+                return@withContext Result.failure(Refused("The app temporary directory is not writable, cannot create the archive"))
             }
             try {
                 val packed = exec(shell, "$tar -cf '${out.absolutePath}' -C '$KSU_DIR' '$ALLOWLIST'")
                 if (!packed.isSuccess || !out.isFile || out.length() == 0L) {
-                    return@withContext Result.failure(Refused(detail(packed, "tar 打包授权表失败")))
+                    return@withContext Result.failure(Refused(detail(packed, "Failed to pack the grant table")))
                 }
                 val bytes = out.length()
                 if (!streamToUri(context, out, uri)) {
-                    return@withContext Result.failure(Refused("写入你选的文件失败"))
+                    return@withContext Result.failure(Refused("Failed to write the selected file"))
                 }
                 Result.success(bytes)
             } finally {
@@ -218,27 +218,27 @@ object ModuleBackupOps {
         withContext(Dispatchers.IO) {
             val shell = rootShell()
             if (!shell.isRoot) {
-                return@withContext Result.failure(Refused("没有 root，无法写入 $MODULES_UPDATE_DIR"))
+                return@withContext Result.failure(Refused("No root, cannot write to $MODULES_UPDATE_DIR"))
             }
-            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("没有可用的 tar"))
+            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("No usable tar"))
             val staged = File(context.cacheDir, "restore_${stamp()}_${System.nanoTime() % 100000}.tar")
             if (!copyUriTo(context, uri, staged, archiveCap(context))) {
                 staged.delete()
-                return@withContext Result.failure(Refused("读取你选的文件失败（可能不是本地文件，或已被移动）"))
+                return@withContext Result.failure(Refused("Failed to read the selected file (it may not be local, or was moved)"))
             }
             try {
                 val entries = TarScan.readEntries(staged, allowModuleLinks = true)
                     ?: return@withContext Result.failure(
                         Refused(
-                            "无效或不安全的模块 tar（路径越界、链接被用作目录、非法硬链接或设备节点）",
+                            "Invalid or unsafe module tar (path traversal, link used as directory, illegal hard link or device node)",
                         ),
                     )
                 val ids = TarScan.moduleIds(entries)
                 if (ids.isEmpty()) {
                     return@withContext Result.failure(
                         Refused(
-                            "这个 tar 里没有模块目录 —— 顶层应当是一个个模块目录（像 " +
-                                "$MODULES_DIR 那样），不是散文件",
+                            "No module directory in this tar. The top level must contain module folders (as in " +
+                                "$MODULES_DIR), not loose files",
                         ),
                     )
                 }
@@ -257,7 +257,7 @@ object ModuleBackupOps {
                     }
                 }
                 if (stageDir.isEmpty()) {
-                    return@withContext Result.failure(Refused("占不到临时目录（$STAGE_ROOT 不可写？）"))
+                    return@withContext Result.failure(Refused("Cannot create a temporary directory (is $STAGE_ROOT writable?)"))
                 }
                 val installed = ArrayList<String>()
                 val skipped = ArrayList<RestoreResult.Skipped>()
@@ -266,7 +266,7 @@ object ModuleBackupOps {
                     TarScan.copyWithoutLinks(staged, linkFree)
                     val unpack = exec(shell, "$tar -xf '${linkFree.absolutePath}' -C '$stageDir'")
                     if (!unpack.isSuccess) {
-                        return@withContext Result.failure(Refused(detail(unpack, "解包失败")))
+                        return@withContext Result.failure(Refused(detail(unpack, "Unpacking failed")))
                     }
                     ensureActive()
                     fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
@@ -280,7 +280,7 @@ object ModuleBackupOps {
                         val flag = if (entry.type == '2') "-s " else ""
                         val linked = exec(shell, "mkdir -p ${quote(parent)} && ln $flag-- ${quote(target)} ${quote(destination)}")
                         if (!linked.isSuccess) {
-                            return@withContext Result.failure(Refused(detail(linked, "重建模块链接失败")))
+                            return@withContext Result.failure(Refused(detail(linked, "Failed to rebuild module links")))
                         }
                     }
                     for (id in ids) {
@@ -288,13 +288,13 @@ object ModuleBackupOps {
                         // id 已经过 TarScan.MODULE_ID 白名单（只含 [A-Za-z0-9._-] 且字母开头），
                         // 拼命令安全；这里再判一次，纯粹是别让"以后有人放宽正则"变成命令注入。
                         if (!TarScan.MODULE_ID.matches(id)) {
-                            skipped += RestoreResult.Skipped(id, "目录名不是合法的模块 id")
+                            skipped += RestoreResult.Skipped(id, "Folder name is not a valid module id")
                             continue
                         }
                         // 真解出来了才搬：否则 modules_update 里会出现一个 ksud 认不出的垃圾目录。
                         val hasProp = exec(shell, "test -d '$stageDir/$id' && test ! -L '$stageDir/$id' && test -f '$stageDir/$id/module.prop' && test ! -L '$stageDir/$id/module.prop'")
                         if (!hasProp.isSuccess) {
-                            skipped += RestoreResult.Skipped(id, "解包里没有这个目录或没有 module.prop")
+                            skipped += RestoreResult.Skipped(id, "Folder or module.prop missing after unpacking")
                             continue
                         }
                         // ksud 的 list 以 module.prop 的 id= 为准，而合并/脚本执行按**目录名**走
@@ -302,11 +302,11 @@ object ModuleBackupOps {
                             .out.joinToString("\n")
                         val propId = TarScan.modulePropId(propText)
                         if (propId.isNullOrEmpty()) {
-                            skipped += RestoreResult.Skipped(id, "module.prop 里没有（有效的）id= 行")
+                            skipped += RestoreResult.Skipped(id, "module.prop has no valid id= line")
                             continue
                         }
                         if (propId != id) {
-                            skipped += RestoreResult.Skipped(id, "module.prop 的 id=$propId 与目录名不一致")
+                            skipped += RestoreResult.Skipped(id, "module.prop id=$propId does not match the folder name")
                             continue
                         }
                         // 安全替换：`modules_update/<id>` 里可能已经躺着一个待更新模块（用户刚刷过
@@ -323,7 +323,7 @@ object ModuleBackupOps {
                         if (mv.out.any { it.trim() == "XEC_OK" }) {
                             installed += id
                         } else {
-                            skipped += RestoreResult.Skipped(id, "搬进 $MODULES_UPDATE_DIR 失败（原有的待更新已放回原处）")
+                            skipped += RestoreResult.Skipped(id, "Failed to move into $MODULES_UPDATE_DIR (the previous pending update was put back)")
                         }
                     }
                 } finally {
@@ -334,7 +334,7 @@ object ModuleBackupOps {
                     val why = skipped.joinToString("；") { "${it.id}（${it.reason}）" }
                     return@withContext Result.failure(
                         Refused(
-                            "解包成功，但没有一个模块能搬进 $MODULES_UPDATE_DIR" +
+                            "Unpacked, but no module could be moved into $MODULES_UPDATE_DIR" +
                                 if (why.isEmpty()) "" else "：$why",
                         ),
                     )
@@ -350,22 +350,22 @@ object ModuleBackupOps {
         withContext(Dispatchers.IO) {
             val shell = rootShell()
             if (!shell.isRoot) {
-                return@withContext Result.failure(Refused("没有 root，无法写入 $KSU_DIR"))
+                return@withContext Result.failure(Refused("No root, cannot write to $KSU_DIR"))
             }
-            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("没有可用的 tar"))
+            val tar = tarCmd(shell) ?: return@withContext Result.failure(Refused("No usable tar"))
             val staged = File(context.cacheDir, "restore_allow_${stamp()}_${System.nanoTime() % 100000}.tar")
             if (!copyUriTo(context, uri, staged, archiveCap(context))) {
                 staged.delete()
-                return@withContext Result.failure(Refused("读取你选的文件失败"))
+                return@withContext Result.failure(Refused("Failed to read the selected file"))
             }
             try {
                 val entries = TarScan.readEntries(staged)
-                    ?: return@withContext Result.failure(Refused("这不是有效的 tar，已拒绝导入"))
+                    ?: return@withContext Result.failure(Refused("Not a valid tar, import refused"))
                 val hasAllowlist = entries.any {
                     it.name == ALLOWLIST || it.name.endsWith("/$ALLOWLIST")
                 }
                 if (!hasAllowlist) {
-                    return@withContext Result.failure(Refused("这个 tar 里没有 $ALLOWLIST"))
+                    return@withContext Result.failure(Refused("No $ALLOWLIST in this tar"))
                 }
                 // 每次恢复用独立暂存目录，并且用**不带 -p 的 mkdir 原子占用**：固定路径或
                 // "先 rm -rf 再 mkdir" 都可能把另一个任务正在用的目录删掉。
@@ -379,12 +379,12 @@ object ModuleBackupOps {
                     }
                 }
                 if (allowStage.isEmpty()) {
-                    return@withContext Result.failure(Refused("占不到授权表暂存目录（$KSU_DIR 不可写？）"))
+                    return@withContext Result.failure(Refused("Cannot create a staging directory (is $KSU_DIR writable?)"))
                 }
                 val unpack = exec(shell, "$tar -xf '${staged.absolutePath}' -C '$allowStage'")
                 if (!unpack.isSuccess) {
                     exec(shell, "rm -rf '$allowStage'")
-                    return@withContext Result.failure(Refused(detail(unpack, "解包失败")))
+                    return@withContext Result.failure(Refused(detail(unpack, "Unpacking failed")))
                 }
                 val stagedAllow = "$allowStage/$ALLOWLIST"
                 // 只认普通文件：tar 里把 .allowlist 做成软链接，`mv` 搬过去的就是链接本身，
@@ -392,7 +392,7 @@ object ModuleBackupOps {
                 if (!exec(shell, "[ -f '$stagedAllow' ] && [ ! -L '$stagedAllow' ]").isSuccess) {
                     exec(shell, "rm -rf '$allowStage'")
                     return@withContext Result.failure(
-                        Refused("备份里的 $ALLOWLIST 不是普通文件（软链接/目录），已拒绝导入"),
+                        Refused("$ALLOWLIST in the backup is not a regular file (link or directory), import refused"),
                     )
                 }
                 // 内核读文件时先看 magic 再看 version（allowlist.c:537/548）：
@@ -407,13 +407,13 @@ object ModuleBackupOps {
                 if (magic != ALLOW_MAGIC) {
                     exec(shell, "rm -rf '$allowStage'")
                     return@withContext Result.failure(
-                        Refused("这不是本内核的授权表（magic 对不上），写进去重启后整表会被丢弃"),
+                        Refused("Not a grant table for this kernel (magic mismatch); it would be discarded after reboot"),
                     )
                 }
                 if (version == null || version < ALLOW_VERSION_MIN || version > ALLOW_VERSION_MAX) {
                     exec(shell, "rm -rf '$allowStage'")
                     return@withContext Result.failure(
-                        Refused("授权表版本 $version 当前内核不支持（只支持 $ALLOW_VERSION_MIN..$ALLOW_VERSION_MAX）"),
+                        Refused("Grant table version $version is not supported (only $ALLOW_VERSION_MIN..$ALLOW_VERSION_MAX)"),
                     )
                 }
                 val backupName = "$KSU_DIR/$ALLOWLIST.bak-${stamp()}"
@@ -425,7 +425,7 @@ object ModuleBackupOps {
                 )
                 exec(shell, "rm -rf '$allowStage'")
                 if (!install.isSuccess) {
-                    return@withContext Result.failure(Refused("写入授权表失败（已放弃，原文件未改动）"))
+                    return@withContext Result.failure(Refused("Failed to write the grant table (aborted, original file unchanged)"))
                 }
                 Result.success(Unit)
             } finally {
