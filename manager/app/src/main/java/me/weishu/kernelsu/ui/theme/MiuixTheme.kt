@@ -89,7 +89,7 @@ fun MiuixKernelSUTheme(
     // 而不是像上游那样只在 Monet 档生效。
     val accentSeed: Color = when {
         appSettings.keyColor != 0 -> Color(appSettings.keyColor)
-        appSettings.colorMode.isMonet ->
+        appSettings.colorMode.isMonet && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context).primary
             else dynamicLightColorScheme(context).primary
 

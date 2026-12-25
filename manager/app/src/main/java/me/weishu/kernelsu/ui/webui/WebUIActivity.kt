@@ -70,7 +70,7 @@ open class WebUIActivity : ComponentActivity() {
             val dynamicAccent = remember(appSettings.keyColor, appSettings.colorMode, dark) {
                 when {
                     appSettings.keyColor != 0 -> Color(appSettings.keyColor)
-                    appSettings.colorMode.isMonet -> if (dark) {
+                    appSettings.colorMode.isMonet && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> if (dark) {
                         dynamicDarkColorScheme(context).primary
                     } else {
                         dynamicLightColorScheme(context).primary

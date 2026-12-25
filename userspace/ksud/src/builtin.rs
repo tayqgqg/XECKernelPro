@@ -91,8 +91,15 @@ fn tee_engine_switch_path() -> PathBuf {
     Path::new(defs::WORKING_DIR).join(TEE_ENGINE_SWITCH)
 }
 
+/// The engine injects into keystore2, which only exists on Android 12 (API 31)+.
+fn tee_engine_supported() -> bool {
+    crate::utils::getprop("ro.build.version.sdk")
+        .and_then(|sdk| sdk.trim().parse::<u32>().ok())
+        .is_none_or(|sdk| sdk >= 31)
+}
+
 pub fn tee_engine_enabled() -> bool {
-    !tee_engine_switch_path().exists()
+    tee_engine_supported() && !tee_engine_switch_path().exists()
 }
 
 /// 开机 bootstate 是否应与引擎证明同源伪装成 locked 的唯一判据。
@@ -681,6 +688,10 @@ pub fn start_tee_engine(wait_for_engine: bool) -> Result<StartReport> {
     start_lock
         .try_lock()
         .context("Another engine repair is running")?;
+    ensure!(
+        tee_engine_supported(),
+        "The built-in TEE engine needs Android 12 or newer"
+    );
     ensure!(
         tee_engine_enabled(),
         "内置 TEE/TS 引擎总开关是关的：先执行 `xudc builtin tee on`，再修复"

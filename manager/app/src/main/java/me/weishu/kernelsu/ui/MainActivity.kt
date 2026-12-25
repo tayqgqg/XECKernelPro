@@ -254,7 +254,7 @@ open class MainActivity : ComponentActivity() {
             val dynamicAccent = remember(appSettings.keyColor, appSettings.colorMode, darkMode) {
                 when {
                     appSettings.keyColor != 0 -> Color(appSettings.keyColor)
-                    appSettings.colorMode.isMonet -> if (darkMode) {
+                    appSettings.colorMode.isMonet && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> if (darkMode) {
                         dynamicDarkColorScheme(appContext).primary
                     } else {
                         dynamicLightColorScheme(appContext).primary
