@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.screen.settings
 
+import me.weishu.kernelsu.ui.component.LanguageDropdown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -237,6 +238,7 @@ fun SettingPagerMiuix(
                         )
                         // 主题商城与编辑器：调色屏改的是"当前外观"，这里管整套皮肤
                         // （配色 + 圆角 + 玻璃 + 背景），可以下载别人的、也可以自己做完发布。
+                        LanguageDropdown()
                         val themesTitle = stringResource(id = R.string.settings_themes)
                         Xc8Row(
                             title = themesTitle,

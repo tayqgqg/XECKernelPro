@@ -181,7 +181,7 @@ android {
 
         // 应用本身只有 en / zh-rCN 两套文案；依赖库自带的四十多种语言表纯占体积，
         // 裁到实际用得到的语言（arsc 900KB 里大半是它们）。
-        resourceConfigurations += listOf("en", "zh-rCN")
+        resourceConfigurations += listOf("en", "in", "ms", "es", "pt-rBR", "ru", "vi", "ja", "zh-rCN")
 
         externalNativeBuild {
             cmake {

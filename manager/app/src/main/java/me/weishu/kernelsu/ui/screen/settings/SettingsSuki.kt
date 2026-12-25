@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.screen.settings
 
+import me.weishu.kernelsu.ui.component.LanguageDropdown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -235,6 +236,7 @@ fun SettingPagerSuki(
                     )
                     // Theme store / editor: the palette screen edits the current look, this
                     // one manages whole skins (colors + radius + glass + background).
+                    LanguageDropdown()
                     SukiRow(
                         title = stringResource(id = R.string.settings_themes),
                         leading = Icons.Rounded.Style,

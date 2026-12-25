@@ -64,7 +64,7 @@
     <string name="hide_pack_step_download">Preparing resource bundle (download / verify)…</string>
     <string name="hide_pack_manifest_fail">Failed to fetch resource manifest: %1$s</string>
     <string name="hide_pack_download_fail">Resource download failed: %1$s</string>
-    <string name="hide_pack_dialog_message">本一键隐藏来自紫罗兰工具箱</string>
+    <string name="hide_pack_dialog_message">This one-tap hide comes from Violet Toolbox</string>
     <string name="hide_pack_dialog_use">Use</string>
     <string name="hide_pack_running">Deploying hidden environment, please keep the screen on…</string>
     <string name="hide_pack_step_extract">Unpacking resource bundle…</string>
@@ -344,7 +344,7 @@ XEC Project Team
     <string name="settings_ui_mode_summary">nova is experimental: only Home, Settings and the bottom dock use the new layer. SuperUser, Modules and all secondary pages stay on MiuiX.</string>
     <string name="settings_miuix" translatable="false">MiuiX</string>
     <string name="settings_suki">nova (experimental: Home / Settings / Dock)</string>
-    <string name="settings_keybox_issue">Keybox 签发</string>
+    <string name="settings_keybox_issue">Keybox issuance</string>
     <string name="settings_keybox_issue_summary">Fetch a cloud keybox and write it after validation and the two gates.</string>
     <string name="keybox_web_status_title">Current status</string>
     <string name="keybox_web_engine">Engine</string>

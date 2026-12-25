@@ -19,6 +19,10 @@ import java.util.Locale
 lateinit var ksuApp: KernelSUApplication
 
 open class KernelSUApplication : Application(), ViewModelStoreOwner {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(me.weishu.kernelsu.ui.util.AppLocale.wrap(newBase))
+    }
+
     private var themeTextResources: me.weishu.kernelsu.data.theme.ThemeTextResources? = null
     override fun getResources(): android.content.res.Resources {
         val original = super.getResources()

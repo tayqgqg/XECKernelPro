@@ -37,6 +37,10 @@ import java.util.concurrent.Executors
  */
 @SuppressLint("SetJavaScriptEnabled")
 class KeyboxWebUIActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(me.weishu.kernelsu.ui.util.AppLocale.wrap(newBase))
+    }
+
     private lateinit var webView: WebView
     private val worker = Executors.newSingleThreadExecutor()
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
