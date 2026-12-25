@@ -201,7 +201,7 @@ open class MainActivity : ComponentActivity() {
     private val intentChannel = Channel<Intent>(capacity = Channel.BUFFERED)
     private var contentReady = false
     private var splashStartedAt = 0L
-    private val splashAnimationDurationMs = 500L
+    private val splashAnimationDurationMs = 300L
 
 
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -210,13 +210,17 @@ open class MainActivity : ComponentActivity() {
         splashStartedAt = SystemClock.uptimeMillis()
         super.onCreate(savedInstanceState)
         me.weishu.kernelsu.data.theme.ThemeTextRuntime.refresh(applicationContext)
-        // 隐身入口自愈：第一版曾误停基础 MainActivity 组件（图标点击弹回桌面、
-        // 内部重启流程全断），这里无条件拉回 ENABLED。XecMainActivity 继承本类，
-        // 从图标打开也会走到这里。
-        me.weishu.kernelsu.privilege.StealthEntrance.repair(this)
         // 自定义背景的解码只用到应用上下文：拿 Activity 会让 produceState 的闭包
         // 跨重组持有 Activity 引用，转屏时白留一份窗口。
         val appContext = applicationContext
+        // 隐身入口自愈：第一版曾误停基础 MainActivity 组件（图标点击弹回桌面、
+        // 内部重启流程全断），这里无条件拉回 ENABLED。XecMainActivity 继承本类，
+        // 从图标打开也会走到这里。PackageManager 查询/改写放后台线程，不占冷启动
+        // 主线程。
+        Thread(
+            { runCatching { me.weishu.kernelsu.privilege.StealthEntrance.repair(appContext) } },
+            "xec-stealth-repair",
+        ).apply { isDaemon = true }.start()
         splashScreen.setKeepOnScreenCondition {
             !contentReady || SystemClock.uptimeMillis() - splashStartedAt < splashAnimationDurationMs
         }
@@ -235,7 +239,7 @@ open class MainActivity : ComponentActivity() {
             var showBootSplash by rememberSaveable { mutableStateOf(true) }
             LaunchedEffect(Unit) {
                 if (showBootSplash) {
-                    delay(900)
+                    delay(450)
                     showBootSplash = false
                 }
             }
@@ -792,11 +796,16 @@ fun MainScreen(
             return@LaunchedEffect
         }
 
+        // 首帧先让首页完成组合与绘制，再开始后台预载：开机同时起 root shell、模块列表
+        // 与更新检查会和首页自己的探测互相争抢，表现为进管理器很久才出内容。
+        delay(800)
         // 受限授权（exec 白名单）与 per-app uname 身份开机重放：内核表重启
         // 即空，从持久层推回。幂等；失败（老内核不认识 ioctl）不阻塞启动流程。
         // ksuApp：此处上下文不是 Activity 接收者，applicationContext 解析不到。
-        runCatching { me.weishu.kernelsu.privilege.ExecPolicyStore.pushAll(me.weishu.kernelsu.ksuApp) }
-        runCatching { me.weishu.kernelsu.privilege.UtsSpoofStore.pushAll(me.weishu.kernelsu.ksuApp) }
+        withContext(Dispatchers.IO) {
+            runCatching { me.weishu.kernelsu.privilege.ExecPolicyStore.pushAll(me.weishu.kernelsu.ksuApp) }
+            runCatching { me.weishu.kernelsu.privilege.UtsSpoofStore.pushAll(me.weishu.kernelsu.ksuApp) }
+        }
 
         moduleViewModel.initializePreferences()
         val moduleState = moduleViewModel.uiState.value
@@ -805,18 +814,10 @@ fun MainScreen(
             moduleViewModel.uiState.first { it.hasLoaded }
         }
         moduleViewModel.syncModuleUpdateInfo(moduleViewModel.uiState.value.modules)
-
-        val superUserState = superUserViewModel.uiState.value
-        if (!superUserState.hasLoaded) {
-            superUserViewModel.initializePreferences()
-            if (superUserState.isRefreshing) {
-                superUserViewModel.uiState.first { it.hasLoaded }
-            } else {
-                superUserViewModel.loadAppList().join()
-            }
-        }
-
         startupPreloadStarted = true
+        // 超级用户应用列表不再在冷启动时全量扫描（KsuService 绑定 + 遍历所有包 + 读图标/
+        // profile，且曾经 waitRootShell 20s × 3 次重试）；底栏徽标走内核 allowlist 的
+        // getSuperuserCount()，页面本身在切到超级用户页时由 SuperUserPager 按需加载。
     }
 
     // Loading the app list just for a badge is too expensive; read the kernel allowlist instead.
@@ -859,7 +860,9 @@ fun MainScreen(
             HorizontalPager(
                 modifier = Modifier,
                 state = mainPagerState.pagerState,
-                beyondViewportPageCount = if (contentReady) 3 else 0,
+                // 冷启动只预组合相邻一页；3 会把 4 个主分页一次性全部组合（每个都是重
+                // 布局 + 大量半透明面板），首帧 composition 被拖长、splash 迟迟不撤。
+                beyondViewportPageCount = if (contentReady) 1 else 0,
                 overscrollEffect = null,
                 userScrollEnabled = userScrollEnabled && !mainPagerState.isGestureLocked,
             ) { page ->

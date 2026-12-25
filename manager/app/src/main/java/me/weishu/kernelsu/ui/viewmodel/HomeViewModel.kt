@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +66,16 @@ class HomeViewModel(
     private var refreshJob: Job? = null
     private var refreshPending = false
 
+    /**
+     * 慢探测独立于首屏刷新：TEE 健康（keybox 校验 + 硬件证明）和版本检查都含
+     * root shell / 网络等待，绝不能让首页状态停在 isRefreshing 上等它们。
+     */
+    private var teeJob: Job? = null
+    private var teeCheckPending = false
+    private var teeCheckFresh = false
+    private var versionJob: Job? = null
+    private var versionCheckPending = false
+
     init {
         // 首帧只是"占位"，真正的状态靠这一轮拿到（在 IO 线程上）。
         viewModelScope.launch { refresh() }
@@ -76,25 +87,31 @@ class HomeViewModel(
                 .filter { it }
                 .collect {
                     refresh()
-                    try {
-                        me.weishu.kernelsu.ui.util.TeeEngineStartup.ensureStarted()
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        android.util.Log.w("HomeViewModel", "Engine readiness check failed", error)
+                    // 引擎自修与自动换箱会长时间占用 root shell（builtin start 最长 240s），
+                    // 先让首页基础状态落定，再在后台单独跑；不再和首屏刷新串行或抢 shell 队头。
+                    viewModelScope.launch {
+                        delay(ROOT_MAINTENANCE_DELAY_MS)
+                        try {
+                            me.weishu.kernelsu.ui.util.TeeEngineStartup.ensureStarted()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            android.util.Log.w("HomeViewModel", "Engine readiness check failed", error)
+                        }
+                        // Home 首次组合可能早于 root / boot gate / 网络就绪；root 就绪后重试一次
+                        // 自动换箱（KeyboxAutoUpdater 内部有 Mutex + 真实 gate + HTTPS 策略）。
+                        try {
+                            val outcome = KeyboxAutoUpdater.maybeUpdate(ksuApp)
+                            // 自动换箱成功会改变证明链；作废缓存，下面 refresh() 会重新挑战（L-3）。
+                            if (outcome is KeyboxAutoUpdater.Outcome.Applied) TeeAttestation.clear()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // 自动换箱失败不影响首页；结果已由 KeyboxAutoUpdater 记录。
+                        }
+                        // 引擎自修/换箱可能改变证明链，回来强制重探一次 TEE（后台跑，不挡界面）。
+                        refresh(forceTee = true)
                     }
-                    // Home 首次组合可能早于 root / boot gate / 网络就绪；root 就绪后重试一次
-                    // 自动换箱（KeyboxAutoUpdater 内部有 Mutex + 真实 gate + HTTPS 策略）。
-                    try {
-                        val outcome = KeyboxAutoUpdater.maybeUpdate(ksuApp)
-                        // 自动换箱成功会改变证明链；作废缓存，下面 refresh() 会重新挑战（L-3）。
-                        if (outcome is KeyboxAutoUpdater.Outcome.Applied) TeeAttestation.clear()
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // 自动换箱失败不影响首页；结果已由 KeyboxAutoUpdater 记录。
-                    }
-                    refresh()
                 }
         }
         // 第一次探测落定（成功或失败）也要重算一次：首帧的 isRootAvailable 只是
@@ -106,10 +123,18 @@ class HomeViewModel(
         }
     }
 
-    fun refresh() {
+    fun refresh(
+        forceVersionCheck: Boolean = false,
+        forceTee: Boolean = false,
+    ) {
         // 2026-11-09：首页、工具箱、下拉刷新、顶栏刷新会同时打进来；以前每次调用都
         // 新开一个协程，几条探测（root shell / 更新检查）并发跑会互相覆盖状态流。
         // 这里做**重入合并**：已经有一轮在跑就忽略新请求 —— 一轮跑完状态一定比旧的新。
+        if (forceVersionCheck) versionCheckPending = true
+        if (forceTee) {
+            teeCheckFresh = true
+            teeCheckPending = true
+        }
         if (refreshJob?.isActive == true) {
             refreshPending = true
             return
@@ -117,38 +142,24 @@ class HomeViewModel(
         refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             try {
-            val baseState = withContext(Dispatchers.IO) { buildState() }
-            // 完整 TEE 健康：状态指标（keybox 校验 / 路由 / OMK 实际文件）+ 一次现场硬件
-            // 证明挑战（TeeAttestation，90s 进程内缓存）。两者并发探测，任一失败都不报绿；
-            // 探测失败按未知处理，证明缺失/失败会给出明确原因（R-08）。
-            val teeAssessment = if (baseState.isRootAvailable) withContext(Dispatchers.IO) {
-                runCatching {
-                    coroutineScope {
-                        val snapshotDeferred = async { TeeDiagnostics.probe() }
-                        val attestationDeferred = async {
-                            runCatching {
-                                withTimeoutOrNull(ATTESTATION_TIMEOUT_MS) { TeeAttestation.probeCached() }
-                            }.getOrNull()
-                        }
-                        TeeEngineHealth.assess(snapshotDeferred.await(), attestationDeferred.await())
-                    }
-                }.getOrNull()
-            } else null
-            val teeIssues = teeAssessment?.issues?.map { it.localized() }.orEmpty()
-            _uiState.update {
-                // 审计 P2：baseState 是新建的 HomeUiState，isRefreshing 默认 false；
-                // 整体覆盖会把这一轮刚置上的 true 打回 false（转圈提前收起、
-                // 刷新按钮提前可点）。把当前值带过去。
-                baseState.copy(
-                    isRefreshing = it.isRefreshing,
-                    teeHealthy = teeAssessment?.ok,
-                    teeHealthIssues = teeIssues,
-                )
-            }
-            // 始终拉取一次版本信息，用于首页展示累计下载量；更新提示仍由 checkUpdateEnabled 控制
-            val latestVersionInfo = withContext(Dispatchers.IO) { checkNewVersion() }
-            _uiState.update { it.copy(latestVersionInfo = latestVersionInfo) }
-            publishWidgetState(_uiState.value)
+                val baseState = withContext(Dispatchers.IO) { buildState() }
+                // 先落基础状态并立刻收起刷新指示器：TEE 体检（keybox 校验最长 8s + 硬件
+                // 证明 8s）与版本请求（两路网络）都放到后台补充，拿到结果再各自 update。
+                // 旧实现等完全部结果才 update，冷启动会一直卡在「加载中」。
+                _uiState.update { current ->
+                    baseState.copy(
+                        isRefreshing = false,
+                        // buildState 每次都会重置版本信息；保留当前值，避免更新卡在
+                        // 后台复查期间闪没。
+                        latestVersionInfo = current.latestVersionInfo,
+                        // root 可用时保留上一次 TEE 结论直至新探针返回；root 不可用时清掉。
+                        teeHealthy = if (baseState.isRootAvailable) current.teeHealthy else null,
+                        teeHealthIssues = if (baseState.isRootAvailable) current.teeHealthIssues else emptyList(),
+                    )
+                }
+                publishWidgetState(_uiState.value)
+                scheduleTeeAssessment(baseState.isRootAvailable)
+                scheduleVersionCheck(force = versionCheckPending)
             } finally {
                 // 失败也要收指示器：宁可让用户看到"没刷出来"，也不要一直转圈。
                 _uiState.update { it.copy(isRefreshing = false) }
@@ -158,6 +169,72 @@ class HomeViewModel(
                     refresh()
                 }
             }
+        }
+    }
+
+    /**
+     * 完整 TEE 健康：状态指标（keybox 校验 / 路由 / OMK 实际文件）+ 一次现场硬件
+     * 证明挑战（TeeAttestation，90s 进程内缓存）。两者并发探测，任一失败都不报绿；
+     * 探测失败按未知处理，证明缺失/失败会给出明确原因（R-08）。
+     *
+     * 只在后台跑，结果回来后再替换当前状态；同一时刻只允许一轮在飞。
+     */
+    private fun scheduleTeeAssessment(rootAvailable: Boolean) {
+        if (!rootAvailable) return
+        if (teeJob?.isActive == true) {
+            teeCheckPending = true
+            return
+        }
+        teeJob = viewModelScope.launch {
+            do {
+                val fresh = teeCheckFresh
+                teeCheckFresh = false
+                teeCheckPending = false
+                val teeAssessment = withContext(Dispatchers.IO) {
+                    runCatching {
+                        coroutineScope {
+                            val snapshotDeferred = async { TeeDiagnostics.probe(fresh = fresh) }
+                            val attestationDeferred = async {
+                                runCatching {
+                                    withTimeoutOrNull(ATTESTATION_TIMEOUT_MS) { TeeAttestation.probeCached() }
+                                }.getOrNull()
+                            }
+                            TeeEngineHealth.assess(snapshotDeferred.await(), attestationDeferred.await())
+                        }
+                    }.getOrNull()
+                }
+                val teeIssues = teeAssessment?.issues?.map { it.localized() }.orEmpty()
+                _uiState.update { state ->
+                    // 探测期间 root 已掉：不要把旧探针结果写回；baseState 已清空 TEE 字段。
+                    if (!state.isRootAvailable) {
+                        state
+                    } else {
+                        state.copy(teeHealthy = teeAssessment?.ok, teeHealthIssues = teeIssues)
+                    }
+                }
+                publishWidgetState(_uiState.value)
+            } while (teeCheckPending)
+        }
+    }
+
+    /**
+     * 版本/下载量检查放后台，带单次请求硬超时与 TTL 缓存（见 checkNewVersion）。
+     * 刷新期间又来了新的强制检查请求时，当前这轮结束后补跑一轮。
+     */
+    private fun scheduleVersionCheck(force: Boolean = false) {
+        if (force) versionCheckPending = true
+        if (versionJob?.isActive == true) return
+        versionJob = viewModelScope.launch {
+            do {
+                val forceNow = versionCheckPending
+                versionCheckPending = false
+                val latestVersionInfo = withContext(Dispatchers.IO) {
+                    runCatching { checkNewVersion(force = forceNow) }.getOrNull()
+                }
+                if (latestVersionInfo != null) {
+                    _uiState.update { it.copy(latestVersionInfo = latestVersionInfo) }
+                }
+            } while (versionCheckPending)
         }
     }
 
@@ -309,6 +386,8 @@ class HomeViewModel(
     private companion object {
         /** 首页刷新等待现场证明的上限；超时按 proof-pending 处理，绝不阻塞/崩溃首页。 */
         const val ATTESTATION_TIMEOUT_MS = 8_000L
+        /** root 就绪后先让首屏基础状态与 TEE 后台体检拿到 shell，再启动引擎维护。 */
+        const val ROOT_MAINTENANCE_DELAY_MS = 1_200L
     }
 }
 

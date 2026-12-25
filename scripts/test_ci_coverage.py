@@ -51,6 +51,7 @@ class WorkflowCoverageTests(unittest.TestCase):
         text = (WORKFLOWS / "host-kernel-tests.yml").read_text(encoding="utf-8")
         for script in (
             "scripts/test_tee_reliability.py",
+            "scripts/test_startup_perf.py",
             "scripts/check_keybox_freshness.py",
             "scripts/check_server_secrets.py",
             "scripts/check_uapi_mirror.py",

@@ -22,6 +22,8 @@ jobs:
       # 审计第三版 M-8：把原本只在 build-xecpro guards 里的主机守卫也纳入本工作流。
       - name: TEE carrier and baseline coverage regressions
         run: python3 scripts/test_tee_reliability.py
+      - name: Startup critical path regressions
+        run: python3 scripts/test_startup_perf.py
       - name: Keybox freshness and OMK consistency
         run: python3 scripts/check_keybox_freshness.py
       - name: No server secrets in tracked source

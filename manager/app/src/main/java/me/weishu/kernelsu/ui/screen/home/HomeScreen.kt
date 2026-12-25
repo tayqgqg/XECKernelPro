@@ -57,22 +57,28 @@ fun HomePager(
     val customCanvas by remember(context) { HomeCanvasStore.state(context) }.collectAsStateWithLifecycle()
 
     // 云端公告 + 自动下拉最新 Yurikey：都只在本进程首次进入首页时做一次，
-    // 失败静默（公告/密钥箱不能影响首页可用性）。
+    // 失败静默（公告/密钥箱不能影响首页可用性）。延后到首帧之后并各自独立协程，
+    // 避免冷启动时抢在首页状态探测之前占住 root shell 和网络。
     LaunchedEffect(Unit) {
-        CloudAnnouncementRepository.fetchPending()?.let { item ->
-            CloudAnnouncementRepository.markSeen(item.id)
-            announcement = item
+        delay(700)
+        launch {
+            CloudAnnouncementRepository.fetchPending()?.let { item ->
+                CloudAnnouncementRepository.markSeen(item.id)
+                announcement = item
+            }
         }
-        // R-06/R-07：自动更新内部先过真实 `.boot_gate` + HTTPS 源策略；被拦下时返回
-        // Skipped/FeedBlocked 并写入 lastOutcome（WebUI 日志可见），这里只记录结果。
-        when (val update = KeyboxAutoUpdater.maybeUpdate(context)) {
-            is KeyboxAutoUpdater.Outcome.Skipped ->
-                android.util.Log.i("HomeScreen", "auto keybox update skipped: ${update.skip.name}")
-            is KeyboxAutoUpdater.Outcome.FeedBlocked ->
-                android.util.Log.i("HomeScreen", "auto keybox update skipped: feed ${update.reason.name}")
-            is KeyboxAutoUpdater.Outcome.Failed ->
-                android.util.Log.w("HomeScreen", "auto keybox update failed: ${update.reason}")
-            else -> Unit
+        launch {
+            // R-06/R-07：自动更新内部先过真实 `.boot_gate` + HTTPS 源策略；被拦下时返回
+            // Skipped/FeedBlocked 并写入 lastOutcome（WebUI 日志可见），这里只记录结果。
+            when (val update = KeyboxAutoUpdater.maybeUpdate(context)) {
+                is KeyboxAutoUpdater.Outcome.Skipped ->
+                    android.util.Log.i("HomeScreen", "auto keybox update skipped: ${update.skip.name}")
+                is KeyboxAutoUpdater.Outcome.FeedBlocked ->
+                    android.util.Log.i("HomeScreen", "auto keybox update skipped: feed ${update.reason.name}")
+                is KeyboxAutoUpdater.Outcome.Failed ->
+                    android.util.Log.w("HomeScreen", "auto keybox update failed: ${update.reason}")
+                else -> Unit
+            }
         }
     }
 
@@ -112,7 +118,7 @@ fun HomePager(
         // 超级用户不是一个能"返回"的独立页面，它就是底栏那一页。
         onOpenSuperuser = { mainPagerState.animateToPage(1) },
         onOpenSulog = { navigator.push(Route.Sulog) },
-        onRefresh = { viewModel.refresh() },
+        onRefresh = { viewModel.refresh(forceVersionCheck = true) },
     )
 
     // 第二 UI 层：只有「没有自定义首页画布」时才走。

@@ -5,11 +5,9 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.UserManager
 import android.system.Os
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
-import me.weishu.kernelsu.ui.viewmodel.SuperUserViewModel
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import org.lsposed.hiddenapibypass.HiddenApiBypass
@@ -92,8 +90,10 @@ open class KernelSUApplication : Application(), ViewModelStoreOwner {
             setEnableOnBackInvokedCallback(applicationInfo, enable)
         }
 
-        val superUserViewModel = ViewModelProvider(this)[SuperUserViewModel::class.java]
-        superUserViewModel.loadAppList()
+        // 以前这里在进程启动时就创建 SuperUserViewModel 并 loadAppList()：等 root shell
+        // （最长 20s）+ 绑定 KsuService（20s）+ 遍历所有包；它挂在 Application 的
+        // ViewModelStore 上，界面用的却是 Activity 作用域的另一份实例，这份扫描结果
+        // 界面根本拿不到，纯属冷启动白等。超级用户页首次打开时会自行加载。
 
         val webroot = File(dataDir, "webroot")
         if (!webroot.exists()) {
