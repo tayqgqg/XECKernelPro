@@ -40,7 +40,7 @@ fn find_su_domain_pids() -> Vec<i32> {
     pids
 }
 
-/// Find PIDs of processes holding xecpro_driver or xecpro_fdwrapper file descriptors.
+/// Find PIDs of processes holding ksu_driver or xecpro_fdwrapper file descriptors.
 /// Returns a list of PIDs excluding our own.
 fn find_ksu_fd_holders() -> Vec<i32> {
     let my_pid = std::process::id() as i32;
@@ -68,7 +68,7 @@ fn find_ksu_fd_holders() -> Vec<i32> {
             let link_path = fd_entry.path();
             if let Ok(target) = fs::read_link(&link_path) {
                 let target_str = target.to_string_lossy();
-                if target_str.contains("[xecpro_driver")
+                if target_str.contains("[ksu_driver")
                     || target_str.contains("[xecpro_fdwrapper]")
                 {
                     pids.push(pid);
@@ -101,7 +101,7 @@ fn close_ksu_fds() {
         };
         if let Ok(target) = fs::read_link(entry.path()) {
             let target_str = target.to_string_lossy();
-            if target_str.contains("[xecpro_driver") || target_str.contains("[xecpro_fdwrapper]") {
+            if target_str.contains("[ksu_driver") || target_str.contains("[xecpro_fdwrapper]") {
                 info!("unload: closing fd {fd} -> {target_str}");
                 unsafe {
                     libc::close(fd);
@@ -142,7 +142,7 @@ pub fn unload() -> Result<()> {
         kill_pids(&fd_pids, libc::SIGKILL);
     }
 
-    // 3. Close all our own xecpro_driver and xecpro_fdwrapper fds
+    // 3. Close all our own ksu_driver and xecpro_fdwrapper fds
     info!("unload: closing all ksu fds...");
     close_ksu_fds();
 

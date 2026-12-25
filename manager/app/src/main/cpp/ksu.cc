@@ -32,7 +32,7 @@ static bool is_own_driver(int candidate) {
     ssize_t n = readlink(path, target, sizeof(target) - 1);
     if (n < 0) return false;
     target[n] = '\0';
-    return strcmp(target, "anon_inode:[xecpro_driver]") == 0;
+    return strcmp(target, "anon_inode:[ksu_driver]") == 0;
 }
 
 static inline int scan_driver_fd() {
@@ -64,7 +64,7 @@ static inline int scan_driver_fd() {
         }
         target[n] = '\0';
 
-        if (strcmp(target, "anon_inode:[xecpro_driver]") == 0 &&
+        if (strcmp(target, "anon_inode:[ksu_driver]") == 0 &&
             (found < 0 || fd_long < found)) {
             found = (int)fd_long;
         }
