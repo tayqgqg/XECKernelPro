@@ -34,5 +34,7 @@ jobs:
             echo "::error::Updater would point at upstream again; merge by hand"
             exit 1
           fi
+          python3 scripts/prune_translations.py
+          git diff --quiet || git commit -am "manager: drop translations removed upstream"
           git push origin android10
           gh workflow run build-manager.yml -R "$GITHUB_REPOSITORY" --ref android10
