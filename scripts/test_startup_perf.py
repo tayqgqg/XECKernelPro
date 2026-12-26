@@ -23,6 +23,16 @@ class StartupCriticalPathTests(unittest.TestCase):
         self.assertIn('private fun scheduleTeeAssessment(', source)
         self.assertIn('private fun scheduleVersionCheck(', source)
 
+    def test_only_user_refresh_shows_the_spinner(self):
+        source = read('ui/viewmodel/HomeViewModel.kt')
+        refresh = source[source.index('fun refresh('):source.index('private fun scheduleTeeAssessment(')]
+        self.assertIn('showIndicator: Boolean = false', refresh)
+        self.assertIn('if (showIndicator) {', refresh)
+        # 自动刷新路径（init/rootReady/probeSettled）不能再无条件把 isRefreshing 置 true。
+        self.assertNotIn('_uiState.update { it.copy(isRefreshing = true) }\n            try', refresh)
+        home = read('ui/screen/home/HomeScreen.kt')
+        self.assertIn('showIndicator = true', home)
+
     def test_root_maintenance_runs_off_the_first_frame_path(self):
         source = read('ui/viewmodel/HomeViewModel.kt')
         init = source[source.index('init {'):source.index('fun refresh(')]
@@ -40,6 +50,9 @@ class StartupCriticalPathTests(unittest.TestCase):
         probe = source[source.index('private fun probeRootDetails'):]
         for marker in ('XDAEMON', 'XSUSFS', 'XVARIANT', 'XSELINUX', 'timeout 3 getenforce'):
             self.assertIn(marker, probe)
+        # fastCmd 只返回最后一行：多行 root 探测必须读 Job 的完整 out 列表。
+        self.assertNotIn('ShellUtils.fastCmd(shell, script)', probe)
+        self.assertIn('newJob().add(script)', probe)
 
     def test_version_check_has_hard_timeout_and_cache(self):
         source = read('ui/util/Downloader.kt')
@@ -67,7 +80,7 @@ class StartupCriticalPathTests(unittest.TestCase):
         self.assertIn('xec-stealth-repair', source)
         home = read('ui/screen/home/HomeScreen.kt')
         self.assertIn('delay(700)', home)
-        self.assertIn('viewModel.refresh(forceVersionCheck = true)', home)
+        self.assertIn('viewModel.refresh(forceVersionCheck = true, showIndicator = true)', home)
 
 
 if __name__ == '__main__':
