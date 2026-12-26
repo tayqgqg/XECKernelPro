@@ -31,6 +31,16 @@ class StartupCriticalPathTests(unittest.TestCase):
         self.assertLess(init.index('delay(ROOT_MAINTENANCE_DELAY_MS)'), init.index('TeeEngineStartup.ensureStarted()'))
         self.assertIn('viewModelScope.launch', init[init.index('delay(ROOT_MAINTENANCE_DELAY_MS)'):])
 
+    def test_root_side_probes_share_one_shell_round_trip(self):
+        source = read('ui/viewmodel/HomeViewModel.kt')
+        build = source[source.index('private fun buildState('):source.index('private companion object')]
+        self.assertIn('probeRootDetails()', build)
+        self.assertNotIn('susfs version', build)
+        self.assertNotIn('test -e /data/adb/xudc', build)
+        probe = source[source.index('private fun probeRootDetails'):]
+        for marker in ('XDAEMON', 'XSUSFS', 'XVARIANT', 'XSELINUX', 'timeout 3 getenforce'):
+            self.assertIn(marker, probe)
+
     def test_version_check_has_hard_timeout_and_cache(self):
         source = read('ui/util/Downloader.kt')
         self.assertIn('callTimeout(', source)

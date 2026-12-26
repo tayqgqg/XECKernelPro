@@ -505,13 +505,6 @@ fun SettingPagerSuki(
 
             item {
                 SukiCard(modifier = Modifier.sukiAppear(index = APPEAR_SLOTS, enabled = !appearDone)) {
-                    // GhostLock privilege / jailbreak sits above the toolbox on purpose.
-                    SukiRow(
-                        title = stringResource(id = R.string.privilege_title),
-                        leading = Icons.Rounded.FlashOn,
-                        divider = false,
-                        onClick = actions.onOpenPrivilege,
-                    )
                     SukiRow(
                         title = stringResource(id = R.string.tools_title),
                         leading = Icons.Rounded.Handyman,

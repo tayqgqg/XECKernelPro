@@ -317,22 +317,13 @@ class HomeViewModel(
         val managerUAPIVersion = Natives.managerUAPIVersion
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
         val isRootAvailable = deep && rootAvailable()
-        // 守护组件只对 root 可见（/data/adb 目录权限），app 进程直接 stat 永远是
-        // false，必须走 root shell；未激活时跳过探测避免无谓的 shell 调用。
-        val isDaemonPresent = deep && isRootAvailable && runCatching {
-            val shell = getRootShell()
-            ShellUtils.fastCmd(shell, "test -e /data/adb/xudc && echo -n ok").trim() == "ok"
-        }.getOrDefault(false)
-        // SUSFS 状态探测：susfs 的 reboot 向量只在 root 进程内有效，走守护 CLI。
-        // "unsupport" = 内核未响应；null = 探测命令没有结果。
-        val susfsVersion: String? = if (deep && isRootAvailable) runCatching {
-            val shell = getRootShell()
-            ShellUtils.fastCmd(shell, "${getKsuDaemonPath()} susfs version").trim().ifEmpty { null }
-        }.getOrNull() else null
-        val susfsVariant: String? = if (susfsVersion != null && susfsVersion != "unsupport") runCatching {
-            val shell = getRootShell()
-            ShellUtils.fastCmd(shell, "${getKsuDaemonPath()} susfs variant").trim().ifEmpty { null }
-        }.getOrNull() else null
+        // 守护组件 / SUSFS / SELinux 三条探测合并成**一次** root shell 往返。
+        // 旧实现是 4 条独立命令（daemon + version + variant + getenforce），冷启动
+        // 每条都要等 shell 队头，合计能把首页首次完整状态拖慢数秒。
+        val rootDetails = if (deep && isRootAvailable) probeRootDetails() else null
+        val isDaemonPresent = rootDetails?.daemonPresent ?: false
+        val susfsVersion = rootDetails?.susfsVersion
+        val susfsVariant = rootDetails?.susfsVariant
         val managerVersion = getManagerVersion(ksuApp)
 
         // 越狱形态是"用过就一直算"：开机后内核模块还没注入时 isLateLoadMode 一定是 false，
@@ -374,7 +365,8 @@ class HomeViewModel(
                 managerVersion = "${managerVersion.versionName} (${managerVersion.versionCode}-${managerUAPIVersion})",
                 deviceModel = resolveDeviceName(),
                 fingerprint = Build.FINGERPRINT,
-                selinuxStatus = if (deep) getSELinuxStatusRaw() else "Unknown",
+                selinuxStatus = rootDetails?.selinuxStatus
+                    ?: if (deep) getSELinuxStatusRaw() else "Unknown",
                 seccompStatus = runCatching {
                     Os.prctl(21 /* PR_GET_SECCOMP */, 0, 0, 0, 0)
                 }.getOrDefault(-1),
@@ -389,6 +381,46 @@ class HomeViewModel(
         /** root 就绪后先让首屏基础状态与 TEE 后台体检拿到 shell，再启动引擎维护。 */
         const val ROOT_MAINTENANCE_DELAY_MS = 1_200L
     }
+
+    private data class RootDetails(
+        val daemonPresent: Boolean,
+        val susfsVersion: String?,
+        val susfsVariant: String?,
+        val selinuxStatus: String,
+    )
+
+    /**
+     * 一次 shell 往返取回 root 侧的四个事实：守护组件、SUSFS version/variant、
+     * SELinux 状态。`getenforce` 用 `timeout 3` 兜住，脚本失败时返回 null，调用方
+     * 仍会退回逐条探测/Unknown，不会把"读不到"报成正常。
+     */
+    private fun probeRootDetails(): RootDetails? = runCatching {
+        val shell = getRootShell()
+        val ksud = getKsuDaemonPath()
+        val d = '$'
+        val script = buildString {
+            append("D=0; [ -e /data/adb/xudc ] && D=1; echo \"XDAEMON=${d}D\"; ")
+            append("V=${d}('").append(ksud).append("' susfs version 2>/dev/null); echo \"XSUSFS=${d}V\"; ")
+            append("VA=; if [ -n \"${d}V\" ] && [ \"${d}V\" != unsupport ]; then ")
+            append("VA=${d}('").append(ksud).append("' susfs variant 2>/dev/null); fi; ")
+            append("echo \"XVARIANT=${d}VA\"; ")
+            append("S=${d}(timeout 3 getenforce 2>/dev/null); [ -z \"${d}S\" ] && S=Unknown; echo \"XSELINUX=${d}S\"")
+        }
+        val values = ShellUtils.fastCmd(shell, script).lineSequence()
+            .mapNotNull { line ->
+                val idx = line.indexOf('=')
+                if (idx <= 0) null else line.substring(0, idx) to line.substring(idx + 1).trim()
+            }
+            .toMap()
+        if ("XDAEMON" !in values) return null
+        RootDetails(
+            daemonPresent = values["XDAEMON"] == "1",
+            susfsVersion = values["XSUSFS"]?.takeIf { it.isNotEmpty() },
+            susfsVariant = values["XVARIANT"]?.takeIf { it.isNotEmpty() },
+            selinuxStatus = values["XSELINUX"]?.takeIf { it in setOf("Enforcing", "Permissive", "Disabled") }
+                ?: "Unknown",
+        )
+    }.getOrNull()
 }
 
 /** 把纯评估器返回的原因按当前语言渲染；`detail` 仅用于固定参数（如关闭的检测器路由）。 */

@@ -23,12 +23,12 @@ import me.weishu.kernelsu.ui.util.rootAvailable
  *    ksud late-load）通常几秒内就把内核模块带起来——本服务先等它（轮询
  *    rootAvailable），等到了就直接收工，不跑漏洞。
  *  - BL 锁定 + 原厂内核的设备：Magica 无从生效（ksud 没有 root，late-load 不了），
- *    本服务在等待窗口过后**无头重跑 GhostLock 漏洞**（与提权控制台同一条
- *    GhostLockRunner 管线），成功后 ksud late-load 会 force-stop 并重启管理器。
+ *    本服务在等待窗口过后**无头重跑 GhostLock 漏洞**（复用 GhostLockRunner
+ *    管线），成功后 ksud late-load 会 force-stop 并重启管理器。
  *
  * 失败处理（不糊弄）：
  *  - 漏洞失败重试 3 次（间隔 12s）；「没有匹配 profile」（多半是 OTA 换了内核）
- *    不重试——重试也不会好，发通知让用户进提权页导入新 profile。
+ *    不重试——重试也不会好，发通知说明自动提权已停止（提权控制台已下线）。
  *  - 每个阶段都有通知可见；POST_NOTIFICATIONS 未授权时通知静默，服务照跑。
  *
  * 为什么是普通前台服务而不是复用 XecMagicaService：后者是

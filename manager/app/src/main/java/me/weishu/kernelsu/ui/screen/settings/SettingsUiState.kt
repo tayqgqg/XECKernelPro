@@ -1,4 +1,4 @@
-﻿package me.weishu.kernelsu.ui.screen.settings
+package me.weishu.kernelsu.ui.screen.settings
 
 import androidx.compose.runtime.Immutable
 import com.materialkolor.PaletteStyle
@@ -120,8 +120,6 @@ data class SettingsScreenActions(
     val onUploadAccountPassChange: (String) -> Unit,
     val onSaveUploadAccount: () -> Unit,
     val onClearUploadAccount: () -> Unit,
-    /** GhostLock 提权 / 越狱控制台。 */
-    val onOpenPrivilege: () -> Unit,
     val onOpenTools: () -> Unit,
     /** 打开 SUSFS 管理页。 */
     val onOpenSusfs: () -> Unit,

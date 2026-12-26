@@ -24,6 +24,8 @@ jobs:
         run: python3 scripts/test_tee_reliability.py
       - name: Startup critical path regressions
         run: python3 scripts/test_startup_perf.py
+      - name: Privilege console stays removed
+        run: python3 scripts/test_privilege_ui_removed.py
       - name: Keybox freshness and OMK consistency
         run: python3 scripts/check_keybox_freshness.py
       - name: No server secrets in tracked source

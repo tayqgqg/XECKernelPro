@@ -183,7 +183,6 @@ fun InstallScreen() {
             add(InstallMethod.AnyKernel(summary = anyKernelTip))
             add(InstallMethod.DirectInstall)
             if (isAbDevice) add(InstallMethod.DirectInstallToInactiveSlot)
-            add(InstallMethod.PrivilegeUpdate)
             // 两条非 GKI 路线按形态二分，互斥：
             //  - 挂载态（没有 KSU 驱动 + <5.10）：Magisk 官方修补是正式路线；
             //  - 内核态（<5.10 但有 KSU 驱动，KPatch）：只剩 KernelPatch 通道。
@@ -423,7 +422,6 @@ fun InstallScreen() {
         onSelectMagiskPatchVbmetaFlag = { magiskPatchVbmetaFlag = it },
         onSelectMagiskRecoveryMode = { magiskRecoveryMode = it },
         onSelectMagiskLegacySar = { magiskLegacySar = it },
-        onPrivilegeUpdate = dropUnlessResumed { navigator.push(Route.Privilege(updateMode = true)) },
         onUploadLkm = {
             selectLkmLauncher.launch(Intent(Intent.ACTION_GET_CONTENT).apply { type = "application/octet-stream" })
         },

@@ -114,6 +114,9 @@ jobs:
       - name: Startup critical path regressions
         run: python3 scripts/test_startup_perf.py
 
+      - name: Privilege console stays removed
+        run: python3 scripts/test_privilege_ui_removed.py
+
       # 2026-11-25 真机故障：31452/31453 内置的是 11-11..11-25 那一代 Yurikey。
       # 叶子过期后引擎的验机工具路由判 off，检测工具拿到真实 TEE 证明，而回锁态
       # 属性仍说设备已锁 —— Maple 因此报出 4 项危险（证明与命令行不符、TEE 状态

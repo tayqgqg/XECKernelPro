@@ -79,7 +79,6 @@ internal data class InstallScreenActions(
     val onSelectMagiskPatchVbmetaFlag: (Boolean) -> Unit,
     val onSelectMagiskRecoveryMode: (Boolean) -> Unit,
     val onSelectMagiskLegacySar: (Boolean) -> Unit,
-    val onPrivilegeUpdate: () -> Unit,
     val onUploadLkm: () -> Unit,
     val onClearLkm: () -> Unit,
     val onSelectPartition: (Int) -> Unit,

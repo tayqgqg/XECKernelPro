@@ -4,6 +4,27 @@
 
 ---
 
+## v31489 · 2026-12-26 · 首页 root 探测合并为一次 shell 往返
+
+继续压缩冷启动首页的等待时间：
+
+- `HomeViewModel.buildState()` 里原本顺序执行 4 条 root shell 命令（守护组件存在性、`susfs version`、`susfs variant`、`getenforce`），每条都要等 shell 队头；现在合并成一个脚本、**一次往返**取回全部事实。
+- `getenforce` 在脚本内加 `timeout 3` 兜底；脚本整体失败时仍回退到逐条探测/Unknown，不会把“读不到”误报成正常。
+- `scripts/test_startup_perf.py` 增加守卫，防止 root 侧探测再被拆回多条 shell 命令。
+
+---
+
+## v31488 · 2026-12-26 · 移除提权控制台
+
+提权控制台（GhostLock 一键提权 / 手动 profile / Bootloader 解锁卡片）整屏下线：
+
+- 设置页不再有「越狱（临时 Root）」入口，安装页的「提权更新」安装方式一并删除；`Route.Privilege`、`PrivilegeScreen` 及其状态/动作接线全部移除。
+- 提权控制台专用的 55 条文案（`privilege_*` / `bl_*` / `permanent_*`）与主题文案目录同步清理。
+- 自动重放服务保持不变，但「内核 profile 不匹配」通知改为说明自动提权已停止，不再引导进入已删除的提权页。
+- 新增 `scripts/test_privilege_ui_removed.py` 守卫，防止这套界面被重新接回设置页或安装页。
+
+---
+
 ## v31487 · 2026-12-26 · 启动加载专项优化（进入管理器不再久等）
 
 针对「现在进管理器就要加载好久」的排查与修复；根因是冷启动关键路径上串了多段可长达数十秒的阻塞等待：

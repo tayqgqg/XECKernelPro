@@ -133,7 +133,6 @@ import me.weishu.kernelsu.ui.screen.module.ModulePager
 import me.weishu.kernelsu.ui.screen.module.ModuleSheetState
 import me.weishu.kernelsu.ui.screen.modulerepo.ModuleRepoDetailScreen
 import me.weishu.kernelsu.ui.screen.modulerepo.ModuleRepoScreen
-import me.weishu.kernelsu.ui.screen.privilege.PrivilegeScreen
 import me.weishu.kernelsu.ui.screen.settings.SettingPager
 import me.weishu.kernelsu.ui.screen.sulog.SulogScreen
 import me.weishu.kernelsu.ui.screen.superuser.SuperUserPager
@@ -558,7 +557,6 @@ open class MainActivity : ComponentActivity() {
                                             entry<Route.Tools> { pageSurface { ToolsScreen() } }
                                             entry<Route.HmaOss> { pageSurface { HmaOssScreen() } }
                                             entry<Route.Susfs> { pageSurface { SusfsScreen() } }
-                                            entry<Route.Privilege> { key -> pageSurface { PrivilegeScreen(key.updateMode) } }
                                             entry<Route.Home> { mainScreenEntry() }
                                             entry<Route.SuperUser> { mainScreenEntry() }
                                             entry<Route.Module> { mainScreenEntry() }

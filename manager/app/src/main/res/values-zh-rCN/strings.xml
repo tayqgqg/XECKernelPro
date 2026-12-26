@@ -581,35 +581,6 @@ XEC 项目组
          产品决策（M-1）：管理器自身不注入（走真实 TEE 自检），也不再随包内置验机 APK
          （wu.keyChain.test 已从 baseline 移除）。 -->
     <!-- 提权（GhostLock）控制台 -->
-    <string name="privilege_title">越狱（临时 Root）</string>
-    <string name="privilege_entry_subtitle">支持的内核可免刷 boot 获取 Root，临时权限在重启后失效</string>
-    <string name="privilege_update_title">提权更新</string>
-    <string name="privilege_device">设备信息</string>
-    <string name="privilege_model">机型</string>
-    <string name="privilege_kernel">内核版本</string>
-    <string name="privilege_soc">SoC</string>
-    <string name="privilege_supported">已匹配 profile</string>
-    <string name="privilege_unsupported">未匹配 profile</string>
-    <string name="privilege_probing_root">正在探测 root 状态…</string>
-    <string name="privilege_root_shortcut">已检测到 root：将直接以 late-load 模式刷新（无需漏洞）。</string>
-    <string name="privilege_root_missing_note">未检测到 root：将使用 GhostLock 漏洞提权。</string>
-    <string name="privilege_risk_warning">这里驱动一个本地内核漏洞（CVE-2026-43499），在不刷写 boot 的情况下载入 KernelSU 内核模块。失败的尝试可能导致设备崩溃或重启；请先保存手头的工作，风险自担。运行期间 SELinux 会短暂放宽，结束后立即恢复。</string>
-    <string name="privilege_cpu_pair">CPU 对</string>
-    <string name="privilege_run">开始越狱</string>
-    <string name="privilege_run_update">开始更新</string>
-    <string name="privilege_running">正在运行…</string>
-    <string name="privilege_success">提权成功！管理器将自动重启。</string>
-    <string name="privilege_failed">提权失败：%1$s</string>
-    <string name="privilege_unsupported_hint">没有匹配该内核的 profile：先在下方导入对应的 .conf，再重试。</string>
-    <string name="privilege_log">运行日志</string>
-    <string name="privilege_manual_title">手动操作</string>
-    <string name="privilege_manual_step1">确认你的内核版本（上方设备信息里有，等同 uname -r）。</string>
-    <string name="privilege_manual_step2">到 GhostLock 的 Releases 下载内核 profile 压缩包，找到文件名与你内核完全一致的 .conf。</string>
-    <string name="privilege_manual_step3">在下方导入该 .conf，然后重新点「开始越狱」。</string>
-    <string name="privilege_import_profile">导入 profile (.conf)</string>
-    <string name="privilege_imported">已导入 %1$d 个 profile</string>
-    <string name="privilege_delete">删除</string>
-    <string name="privilege_open_upstream">打开 GhostLock Releases</string>
 
     <!-- KernelPatch 路线（5.10 以下内核） -->
     <string name="kernel_patch_install">内核补丁（5.10 以下的内核）</string>
@@ -957,30 +928,11 @@ XEC 项目组
     <string name="auto_replay_success_exploit">漏洞提权成功，管理器即将重启…</string>
     <string name="auto_replay_success_zygote">root 已恢复（内核补丁路径）</string>
     <string name="auto_replay_failed">自动提权失败：</string>
-    <string name="auto_replay_profile_stale">内核已更新（OTA？），profile 不再匹配——请打开管理器导入新 profile。</string>
+    <string name="auto_replay_profile_stale">内核已更新（OTA？），profile 不再匹配，自动提权已停止。</string>
 
     <!-- Bootloader 情报 -->
-    <string name="bl_card_title">Bootloader</string>
-    <string name="bl_state_locked">已锁定</string>
-    <string name="bl_state_unlocked">已解锁</string>
-    <string name="bl_state_unknown">未知</string>
-    <string name="bl_channel">官方解锁通道</string>
-    <string name="bl_avail_open">可用</string>
-    <string name="bl_avail_limited">受限（等待期/名额）</string>
-    <string name="bl_avail_closed">无公开通道</string>
-    <string name="bl_open_link">打开官方页面</string>
 
     <!-- 一键永久（BL 已解锁闸门） -->
-    <string name="permanent_title">永久 Root</string>
-    <string name="permanent_summary">把当前的临时 root 转成持久 root——免电脑、免 fastboot。需要 bootloader 已解锁；写入前会保留原厂备份。</string>
-    <string name="permanent_run">一键永久</string>
-    <string name="permanent_running">正在修补…</string>
-    <string name="permanent_confirm_title">转为永久 Root？</string>
-    <string name="permanent_confirm_body">将修补当前 boot 镜像并写回。原厂镜像会备份到 /data/adb/xec。需要 bootloader 已解锁；重启后生效。</string>
-    <string name="permanent_success">完成！重启后生效。</string>
-    <string name="permanent_failed">失败：</string>
-    <string name="permanent_reboot_now">立即重启</string>
-    <string name="permanent_needs_unlock">Bootloader 已锁定：写 boot 会破坏验证链导致变砖。请使用开机自动提权，或走上方官方通道解锁。</string>
 
     <!-- 受限授权（exec 白名单） -->
     <string name="exec_policy_title">受限 Root</string>
@@ -1005,13 +957,6 @@ XEC 项目组
     <string name="settings_unload_confirm">将立即卸载 KernelSU：钩子恢复、守护停止、内核模块移除，期间 Android 服务会重启一次。重启设备（或重新提权）前 root 不再存在。继续？</string>
 
     <!-- GhostLock profile 自动更新器 -->
-    <string name="privilege_update_profiles">更新 profile 库</string>
-    <string name="privilege_generate_profile">生成 profile（同 KMI 近邻）</string>
-    <string name="privilege_gen_already">内核 %1$s 已有 profile，无需生成</string>
-    <string name="privilege_gen_ok">已为 %1$s 生成 profile（克隆自同 KMI 近邻 %2$s，导入为 %3$s）</string>
-    <string name="privilege_gen_warning">偏移为同 KMI 近邻继承值，未经本机验证。GKI KMI 稳定契约使其大概率正确，但错误偏移可能导致内核 panic——请保留 fastboot/Recovery 外部救援通道。</string>
-    <string name="privilege_gen_template">库里没有同 KMI 近邻；已把 %2$s 模板绑定到 %1$s 导入——所有偏移须人工填写后才能运行</string>
-    <string name="privilege_gen_none">无法为 %1$s 生成：%2$s</string>
 
     <!-- APatch 式超级密钥 -->
     <string name="superkey_settings_title">安全锁</string>

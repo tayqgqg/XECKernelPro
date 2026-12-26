@@ -593,13 +593,6 @@ fun SettingPagerMiuix(
                     }
 
                     Xc8Panel(modifier = Modifier.padding(vertical = 12.dp)) {
-                        // GhostLock 提权 / 越狱：放在工具箱上面，避免被收进二级菜单。
-                        Xc8Row(
-                            title = stringResource(id = R.string.privilege_title),
-                            leading = Icons.Rounded.FlashOn,
-                            onClick = actions.onOpenPrivilege,
-                            trailing = { Xc8Chevron() },
-                        )
                         // 工具箱：终端 / 安全锁（超级密钥）/ 隐身入口 收进一个菜单（低频工具不再占设置一整屏）。
                         Xc8Row(
                             title = stringResource(id = R.string.tools_title),

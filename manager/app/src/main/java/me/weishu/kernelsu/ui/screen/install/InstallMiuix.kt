@@ -145,7 +145,6 @@ internal fun InstallScreenMiuix(
                             onSelectMagiskKeepForceEncrypt = actions.onSelectMagiskKeepForceEncrypt,
                             onSelectMagiskPatchVbmetaFlag = actions.onSelectMagiskPatchVbmetaFlag,
                             onSelectMagiskRecoveryMode = actions.onSelectMagiskRecoveryMode,
-                            onPrivilegeUpdate = actions.onPrivilegeUpdate,
                         )
                     }
                     AnimatedVisibility(
@@ -365,7 +364,6 @@ private fun SelectInstallMethod(
     onSelectMagiskKeepForceEncrypt: (Boolean) -> Unit,
     onSelectMagiskPatchVbmetaFlag: (Boolean) -> Unit,
     onSelectMagiskRecoveryMode: (Boolean) -> Unit,
-    onPrivilegeUpdate: () -> Unit,
 ) {
     val confirmDialog = rememberConfirmDialog(
         onConfirm = {
@@ -384,8 +382,6 @@ private fun SelectInstallMethod(
             is InstallMethod.KernelPatch -> onSelectBootImageForKpatch()
             is InstallMethod.DirectInstall -> onSelected(option)
             is InstallMethod.DirectInstallToInactiveSlot -> confirmDialog.showConfirm(dialogTitle, dialogContent)
-            // 提权更新不是刷写方式：点击直接进提权控制台，自动识别机型。
-            is InstallMethod.PrivilegeUpdate -> onPrivilegeUpdate()
         }
     }
 

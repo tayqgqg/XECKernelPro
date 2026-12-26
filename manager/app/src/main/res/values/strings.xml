@@ -579,35 +579,6 @@ See the log below for details.</string>
          Product decision (M-1): the manager itself is NOT injected (real TEE self-check)
          and no bundled verifier APK (wu.keyChain.test) ships anymore. -->
     <!-- Privilege (GhostLock elevate) console -->
-    <string name="privilege_title">Jailbreak (temporary root)</string>
-    <string name="privilege_entry_subtitle">Get root on supported kernels without flashing boot. Temporary root ends after a reboot.</string>
-    <string name="privilege_update_title">Privilege update</string>
-    <string name="privilege_device">Device</string>
-    <string name="privilege_model">Model</string>
-    <string name="privilege_kernel">Kernel</string>
-    <string name="privilege_soc">SoC</string>
-    <string name="privilege_supported">Profile matched</string>
-    <string name="privilege_unsupported">No profile matched</string>
-    <string name="privilege_probing_root">Probing root state…</string>
-    <string name="privilege_root_shortcut">Root detected: refreshing via late-load (no exploit needed).</string>
-    <string name="privilege_root_missing_note">No root detected: the GhostLock exploit will be used.</string>
-    <string name="privilege_risk_warning">This drives a local kernel exploit (CVE-2026-43499) to load the KernelSU module without flashing boot. A failed attempt can crash or reboot the device; close your work and use it at your own risk. SELinux is temporarily relaxed during the run and restored right after.</string>
-    <string name="privilege_cpu_pair">CPU pair</string>
-    <string name="privilege_run">Start jailbreak</string>
-    <string name="privilege_run_update">Start update</string>
-    <string name="privilege_running">Running…</string>
-    <string name="privilege_success">Success! The manager will restart automatically.</string>
-    <string name="privilege_failed">Elevate failed: %1$s</string>
-    <string name="privilege_unsupported_hint">No profile matched this kernel. Import the matching .conf below, then retry.</string>
-    <string name="privilege_log">Run log</string>
-    <string name="privilege_manual_title">Manual setup</string>
-    <string name="privilege_manual_step1">Check your exact kernel version (shown above, same as uname -r).</string>
-    <string name="privilege_manual_step2">Grab the kernel profile zip from GhostLock releases and find the .conf whose file name matches your kernel exactly.</string>
-    <string name="privilege_manual_step3">Import that .conf below, then tap Start jailbreak again.</string>
-    <string name="privilege_import_profile">Import profile (.conf)</string>
-    <string name="privilege_imported">%1$d profile(s) imported</string>
-    <string name="privilege_delete">Delete</string>
-    <string name="privilege_open_upstream">Open GhostLock releases</string>
 
     <!-- KernelPatch route (<5.10 kernels) -->
     <string name="kernel_patch_install">Kernel patch (kernels below 5.10)</string>
@@ -956,30 +927,11 @@ See the log below for details.</string>
     <string name="auto_replay_success_exploit">Root restored via exploit; manager restarting…</string>
     <string name="auto_replay_success_zygote">Root restored (kernel patch path)</string>
     <string name="auto_replay_failed">Auto elevate failed:</string>
-    <string name="auto_replay_profile_stale">Kernel changed (OTA?). The profile no longer matches — open the manager to import a new one.</string>
+    <string name="auto_replay_profile_stale">Kernel changed (OTA?). The profile no longer matches — automatic privilege replay stopped.</string>
 
     <!-- Bootloader intel -->
-    <string name="bl_card_title">Bootloader</string>
-    <string name="bl_state_locked">Locked</string>
-    <string name="bl_state_unlocked">Unlocked</string>
-    <string name="bl_state_unknown">Unknown</string>
-    <string name="bl_channel">Official unlock channel</string>
-    <string name="bl_avail_open">Available</string>
-    <string name="bl_avail_limited">Limited (waiting period / quota)</string>
-    <string name="bl_avail_closed">No public channel</string>
-    <string name="bl_open_link">Open official page</string>
 
     <!-- One-tap permanent root (BL-unlocked gate) -->
-    <string name="permanent_title">Permanent root</string>
-    <string name="permanent_summary">Turn the current temporary root into a persistent one — no PC, no fastboot. Requires an unlocked bootloader; a stock backup is kept before anything is written.</string>
-    <string name="permanent_run">One-tap permanent</string>
-    <string name="permanent_running">Patching…</string>
-    <string name="permanent_confirm_title">Make root permanent?</string>
-    <string name="permanent_confirm_body">This patches the current boot image and flashes it back. A stock backup is kept in /data/adb/xec. Requires an unlocked bootloader; reboot to take effect.</string>
-    <string name="permanent_success">Done! Reboot to activate.</string>
-    <string name="permanent_failed">Failed:</string>
-    <string name="permanent_reboot_now">Reboot now</string>
-    <string name="permanent_needs_unlock">Bootloader is locked: flashing boot would break verified boot and brick the device. Use boot-time auto elevate, or unlock through the official channel above.</string>
 
     <!-- Capability-restricted su (exec whitelist) -->
     <string name="exec_policy_title">Restricted root</string>
@@ -1004,13 +956,6 @@ See the log below for details.</string>
     <string name="settings_unload_confirm">This unloads KernelSU right now: hooks are restored, the daemon stops and the kernel module is removed; Android services restart once during the process. Root is gone until the next reboot (or a re-elevate). Continue?</string>
 
     <!-- GhostLock profile auto-updater -->
-    <string name="privilege_update_profiles">Update profile library</string>
-    <string name="privilege_generate_profile">Generate profile (same-KMI neighbor)</string>
-    <string name="privilege_gen_already">Kernel %1$s already has a profile; nothing to generate</string>
-    <string name="privilege_gen_ok">Generated profile for %1$s from same-KMI neighbor %2$s (imported as %3$s)</string>
-    <string name="privilege_gen_warning">Offsets are inherited, not device-verified. GKI KMI stability makes them likely correct, but a wrong offset can panic the kernel — keep a fastboot/recovery rescue path available.</string>
-    <string name="privilege_gen_template">No same-KMI neighbor in the library; imported the %2$s template bound to %1$s — every offset must be filled manually before it can run</string>
-    <string name="privilege_gen_none">Cannot generate for %1$s: %2$s</string>
 
     <!-- APatch-style superkey guard -->
     <string name="superkey_settings_title">Security lock</string>

@@ -76,7 +76,6 @@ fun SettingPager(
         onUploadAccountPassChange = viewModel::setUploadAccountPass,
         onSaveUploadAccount = viewModel::saveUploadAccount,
         onClearUploadAccount = viewModel::clearUploadAccount,
-        onOpenPrivilege = { navigator.push(Route.Privilege()) },
         onOpenTools = { navigator.push(Route.Tools) },
         onOpenSusfs = { navigator.push(Route.Susfs) },
         onSetSuCompatMode = viewModel::setSuCompatMode,

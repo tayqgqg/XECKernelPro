@@ -52,6 +52,7 @@ class WorkflowCoverageTests(unittest.TestCase):
         for script in (
             "scripts/test_tee_reliability.py",
             "scripts/test_startup_perf.py",
+            "scripts/test_privilege_ui_removed.py",
             "scripts/check_keybox_freshness.py",
             "scripts/check_server_secrets.py",
             "scripts/check_uapi_mirror.py",
