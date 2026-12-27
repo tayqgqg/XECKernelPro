@@ -125,6 +125,12 @@ object TeeDiagnostics {
         /** 判定方式：`xudc`、`hash`、`hash+validate`、`missing`、`unknown`。 */
         val omkCheckMethod: String?,
         val realRepairTool: String?,
+        /**
+         * 管理器包是否在 OMK 的 `target.txt` 注入范围内。管理器默认不注入（走真实
+         * TEE 自检）：解锁设备上真实证明的 deviceLocked/verifiedBootState 必然不满足
+         * “已锁定/已验证”，不能把这项当成 OMK 引擎失败。
+         */
+        val managerRouted: Boolean,
         val errors: List<String>,
     ) {
         /** keybox 剩余天数（负数=已过期）。拿不到到期时间时返回 null。 */
@@ -169,6 +175,9 @@ object TeeDiagnostics {
         val errors = ArrayList<String>()
         val values = LinkedHashMap<String, String>()
         val logLines = ArrayList<String>()
+        // 管理器包名用于判断它是否在 OMK 的注入范围内；包名只含 [A-Za-z0-9_.]，
+        // 这里把点转义成 ERE 的字面点，避免正则把 comXxecpro 也算命中。
+        val managerPattern = ksuApp.packageName.replace(".", "\\.")
 
         val script = buildString {
             append("E='';")
@@ -202,6 +211,7 @@ object TeeDiagnostics {
             append(" echo \"TARGET_COUNT=\$(grep -cvE '^[[:space:]]*(#|\$)' '$TS/target.txt' 2>/dev/null)\";")
             append(" echo \"TARGET_FORGE=\$(grep -cE '!\$' '$TS/target.txt' 2>/dev/null)\";")
             append(" echo \"TARGET_PATCH=\$(grep -cE '\\?\$' '$TS/target.txt' 2>/dev/null)\";")
+            append(" if grep -qE '^[[:space:]]*$managerPattern[!?]?[[:space:]]*\$' '$TS/target.txt' 2>/dev/null; then echo 'MANAGER_ROUTED=1'; else echo 'MANAGER_ROUTED=0'; fi;")
             append(" if grep -qE '^[[:space:]]*wu\\.keyChain\\.test[!?]?[[:space:]]*$' '$TS/target.txt' 2>/dev/null; then echo 'TARGET_VERIFIER=1'; else echo 'TARGET_VERIFIER=0'; fi;")
             append(" echo \"DETECTOR_ROUTE=\$(head -n1 '$TS/.detector_route' 2>/dev/null)\";")
             append(" echo \"PATCH_LINE=\$(head -n1 '$TS/security_patch.txt' 2>/dev/null)\";")
@@ -315,6 +325,7 @@ object TeeDiagnostics {
             omkConsistent = omk.consistent,
             omkCheckMethod = omk.method,
             realRepairTool = RKP_TOOLS.indices.firstNotNullOfOrNull { values["RKP_TOOL_$it"] },
+            managerRouted = values["MANAGER_ROUTED"] == "1",
             errors = errors,
         )
     }
@@ -354,6 +365,7 @@ object TeeDiagnostics {
         omkConsistent = null,
         omkCheckMethod = null,
         realRepairTool = null,
+        managerRouted = false,
         errors = listOf(reason),
     )
 

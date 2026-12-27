@@ -49,6 +49,7 @@ class TeeEngineHealthTest {
         omkPresent: Boolean? = true,
         omkConsistent: Boolean? = true,
         attestation: TeeAttestation.Result? = proof(),
+        managerRouted: Boolean = true,
     ) = TeeEngineHealth.assessFull(
         engineEnabled = engineEnabled,
         engineDir = engineDir,
@@ -60,6 +61,7 @@ class TeeEngineHealthTest {
         omkPresent = omkPresent,
         omkConsistent = omkConsistent,
         attestation = attestation,
+        managerRouted = managerRouted,
     )
 
     @Test fun unavailableObservationNeverRequestsRecovery() {
@@ -88,6 +90,19 @@ class TeeEngineHealthTest {
         assertTrue(healthy.ok)
         assertTrue(healthy.issues.isEmpty())
         assertTrue(healthy.proofVerified)
+    }
+
+    @Test fun unroutedManagerSkipsRealTeeProof() {
+        // 管理器不注入时，真实 TEE 在解锁设备上必然 deviceLocked=false/未验证；
+        // 这两项不能算 OMK 异常，否则所有解锁设备都会常驻“OMK异常”。
+        val unlockedRealTee = proof(
+            deviceLocked = false,
+            verifiedBootState = TeeAttestation.BootState.UNVERIFIED,
+        )
+        val result = full(attestation = unlockedRealTee, managerRouted = false)
+        assertTrue(result.ok)
+        assertTrue(result.issues.isEmpty())
+        assertFalse(result.proofVerified)
     }
 
     @Test fun fullHealthExplainsEveryFailureInsteadOfReportingGreen() {

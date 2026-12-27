@@ -133,6 +133,7 @@ internal object TeeEngineHealth {
         omkPresent: Boolean? = null,
         omkConsistent: Boolean? = null,
         attestation: TeeAttestation.Result? = null,
+        managerRouted: Boolean = true,
     ): Assessment {
         val issues = ArrayList<Issue>()
         if (!engineEnabled) issues += Issue(Reason.ENGINE_DISABLED)
@@ -167,12 +168,15 @@ internal object TeeEngineHealth {
                 omkConsistent == null -> issues += Issue(Reason.OMK_UNKNOWN)
             }
         }
-        val proofIssues = assessAttestation(attestation)
+        // 管理器默认不在 OMK 注入范围里：此时现场证明来自真实 TEE，解锁设备的
+        // deviceLocked/verifiedBootState 不满足“已锁定/已验证”是预期事实，不是
+        // OMK 引擎故障。只有管理器确实被 OMK 注入时，才把现场证明计入健康度。
+        val proofIssues = if (managerRouted) assessAttestation(attestation) else emptyList()
         issues += proofIssues
         return Assessment(
             ok = issues.isEmpty(),
             issues = issues,
-            proofVerified = proofIssues.isEmpty(),
+            proofVerified = managerRouted && proofIssues.isEmpty(),
         )
     }
 
@@ -190,5 +194,6 @@ internal object TeeEngineHealth {
         omkPresent = snapshot.omkPresent,
         omkConsistent = snapshot.omkConsistent,
         attestation = attestation,
+        managerRouted = snapshot.managerRouted,
     )
 }

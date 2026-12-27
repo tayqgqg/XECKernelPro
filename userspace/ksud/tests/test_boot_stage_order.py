@@ -216,7 +216,9 @@ class BootStageOrderTests(unittest.TestCase):
         for gate in (
             "module startup blocked for this boot",
             "safe mode, skip {stage} scripts",
-            "Magisk detected, skip {stage}",
+            # 2026-12-25: Magisk/safe-mode now force-starts the bundled engine and
+            # returns from this branch; the old "Magisk detected, skip" log is gone.
+            "service stage gated (magisk/safe-mode)",
         ):
             with self.subTest(gate=gate):
                 self.assertLess(self.position(self.stage, gate), common)

@@ -4,6 +4,44 @@
 
 ---
 
+## v31493 · 2026-12-27 · 将 OMK / boot_gate 修复并入普通版更新
+
+`31491-Max特别版` 是按原包改名发布的 v31491，不含 v31492 的修复，且 `versionCode`
+同为 31491，普通版用户收不到更新。本版把 v31492 的三项修复原样并入普通版：
+
+- `boot_gate::capture()` 在属性三元组像 locked 时回退读取原始 `/proc/bootconfig` 与
+  `/proc/cmdline`，只对 `flash.locked=0 + verifiedbootstate=orange|red` 翻案，真锁仍 locked。
+- 管理器自愈不再被旧 `.boot_gate` 的 KeyboxGate UNKNOWN 拦住；实际启动仍由 `xudc` 的
+  Rust boot_gate 把关。
+- `TeeEngineHealth` 读取 target.txt 中的管理器注入状态；未注入时不再把真实 TEE 证明
+  当成 OMK 失败，已注入时仍做完整证明校验。
+
+`versionCode` 31493 高于普通版 31491 与已撤包的 31492，普通版可直接在管理器内收到更新。
+
+---
+
+## v31492 · 2026-12-27 · 修复解锁设备被误判 locked 导致 OMK 不启动、OMK 误报异常
+
+两处 OMK 可用性问题：
+
+- **解锁设备被 boot_gate 误判成 locked**：部分 ROM/模块会先把 `ro.boot.flash.locked` /
+  `ro.boot.verifiedbootstate` 写成 locked/green，`boot_gate::capture()` 只读属性就会
+  得到一个伪 locked 三元组，随后 `engine-gate.sh` / `TeeEngineStartup` 认为设备真锁，
+  OMK 整条引擎不启动。`capture()` 现在在属性判定为 locked 时回退读取本次启动的原始
+  `/proc/bootconfig` 与 `/proc/cmdline`；原始三元组为 `flash.locked=0 +
+  verifiedbootstate=orange|red` 才翻案，真锁设备仍保持 locked。
+- **OMK 健康检查误报**：管理器默认不加入 OMK 注入范围，`TeeAttestation` 在管理器进程里
+  拿到的是真实 TEE 证明，解锁设备必然 `deviceLocked=false` / 启动状态未验证。`TeeEngineHealth`
+  现在读取 target.txt 里的管理器注入状态：未注入时不再用真实 TEE 证明判定 OMK 失败，
+  只按引擎树 / keymint 进程 / keystore2 注入 / keybox / 检测器路由 / OMK 文件一致性判定；
+  真被 OMK 注入时仍保留现场证明校验。
+- **管理器自愈不再被更严格的 KeyboxGate 拦住**：`TeeEngineStartup` 去掉了 KeyboxGate
+  的启动前检查（旧版 `.boot_gate` 缺少 raw triple 时 KeyboxGate 会判 UNKNOWN，导致
+  引擎没跑时管理器也不修复）；真正的启动闸门仍由 `xudc builtin start` 的 Rust boot_gate
+  把关，keybox 写入路径继续使用 KeyboxGate。
+
+---
+
 ## v31491 · 2026-12-26 · 修复 v31489 合并 root 探测导致的「守护组件缺失」误报
 
 v31489 把 root 侧 4 条探测合并成一个 shell 脚本，但用了 `ShellUtils.fastCmd`——libsu 的

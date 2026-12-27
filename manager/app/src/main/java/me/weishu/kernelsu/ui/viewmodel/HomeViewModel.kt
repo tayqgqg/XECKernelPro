@@ -7,8 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.topjohnwu.superuser.ShellUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -206,15 +204,18 @@ class HomeViewModel(
                 teeCheckPending = false
                 val teeAssessment = withContext(Dispatchers.IO) {
                     runCatching {
-                        coroutineScope {
-                            val snapshotDeferred = async { TeeDiagnostics.probe(fresh = fresh) }
-                            val attestationDeferred = async {
-                                runCatching {
-                                    withTimeoutOrNull(ATTESTATION_TIMEOUT_MS) { TeeAttestation.probeCached() }
-                                }.getOrNull()
-                            }
-                            TeeEngineHealth.assess(snapshotDeferred.await(), attestationDeferred.await())
+                        val snapshot = TeeDiagnostics.probe(fresh = fresh)
+                        // 管理器默认不注入 OMK：自检拿到的是真实 TEE 证明，不能拿
+                        // deviceLocked/verifiedBootState 去判 OMK 失败；跳过这次挑战，
+                        // 省掉不必要的 KeyStore 密钥生成与等待。
+                        val attestation = if (snapshot.managerRouted) {
+                            runCatching {
+                                withTimeoutOrNull(ATTESTATION_TIMEOUT_MS) { TeeAttestation.probeCached() }
+                            }.getOrNull()
+                        } else {
+                            null
                         }
+                        TeeEngineHealth.assess(snapshot, attestation)
                     }.getOrNull()
                 }
                 val teeIssues = teeAssessment?.issues?.map { it.localized() }.orEmpty()

@@ -42,21 +42,39 @@ fn prop(name: &str) -> String {
     crate::utils::getprop(name).unwrap_or_default()
 }
 
-use crate::boot_gate_policy::unlock_verdict;
+use crate::boot_gate_policy::{raw_unlock_triple, unlock_verdict};
 
 /// Decide the gate from the live property area. Must run before
 /// `bootstate::apply()` rewrites it.
 pub fn capture() -> State {
-    let flash = prop("ro.boot.flash.locked");
-    let verified = prop("ro.boot.verifiedbootstate");
-    let vbmeta = prop("ro.boot.vbmeta.device_state");
+    let mut flash = prop("ro.boot.flash.locked");
+    let mut verified = prop("ro.boot.verifiedbootstate");
+    let mut vbmeta = prop("ro.boot.vbmeta.device_state");
 
     if flash == "0" && matches!(verified.as_str(), "orange" | "red") && vbmeta.is_empty() {
         warn!(
             "boot_gate: ro.boot.vbmeta.device_state missing; treating flash.locked=0 + verifiedbootstate={verified} as unlocked"
         );
     }
-    let unlocked = unlock_verdict(&flash, &verified, &vbmeta);
+    let mut unlocked = unlock_verdict(&flash, &verified, &vbmeta);
+    if !unlocked {
+        // 属性区可能已经被 ROM/PIF/其他模块改写成 locked/green。原始 bootconfig
+        // 与 cmdline 在本函数调用时还没被 bootstate 改写，拿它们再做一次真值校验；
+        // 只有原始三元组完整满足 unlocked 才翻案，真锁设备仍保持 locked。
+        let bootconfig = fs::read_to_string("/proc/bootconfig").unwrap_or_default();
+        let cmdline = fs::read_to_string("/proc/cmdline").unwrap_or_default();
+        if let Some((raw_flash, raw_verified, raw_vbmeta)) =
+            raw_unlock_triple(&bootconfig, &cmdline)
+        {
+            warn!(
+                "boot_gate: property triple looked locked/ambiguous (flash={flash:?} verified={verified:?} vbmeta={vbmeta:?}), but raw boot params are unlocked; using raw values"
+            );
+            flash = raw_flash;
+            verified = raw_verified;
+            vbmeta = raw_vbmeta;
+            unlocked = true;
+        }
+    }
 
     let verdict = if unlocked {
         State::Unlocked

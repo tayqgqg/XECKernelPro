@@ -98,16 +98,6 @@ object TeeEngineStartup {
             // 开关关掉是用户的明确选择：什么都不做。
             if (engineSwitchOn() != true) return@withLock
 
-            // 安全闸门：与 KeyboxGate / rust boot_gate 同一口径（.boot_gate + boot_id +
-            // 原始三元组）；未解锁（含免解/环境隐藏TEE/临时）或文件缺失/陈旧时引擎全部关闭，
-            // 管理器不再尝试修复；SUSFS 不在引擎表里、不受影响。
-            val gate = KeyboxGate.evaluate()
-            if (!gate.allowed) {
-                Log.i("TeeEngineStartup", "bootloader gate: ${gate.verdict} (${gate.detail}), engine stays off")
-                _state.value = State.Unknown
-                return@withLock
-            }
-
             val snapshotNow = snapshot()
             val injected = isInjected()
             if (snapshotNow?.status(injected) == TeeEngineHealth.Status.Ready) {
